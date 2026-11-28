@@ -94,6 +94,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="/pixel.js"></script>
+<script src="/clarity.js"></script>
 <script>
   tailwind.config = { theme: { extend: {
     fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'], display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'] },
@@ -253,7 +254,7 @@ function placeBody(p, photos, sample, near) {
   const notes = p.description.trim();
 
   const unlockBox = gps ? `
-    <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
+    <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${p.latitude}, ${p.longitude}</p>
       <a data-act="maps" href="${esc(maps)}" target="_blank" rel="noopener" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</a>
@@ -286,7 +287,7 @@ function placeBody(p, photos, sample, near) {
       <header class="space-y-4">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">${access}${roadLabel}</div>
         <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(p.name)}</h1>
-        ${gps ? `<div class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>` : ''}
+        ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>` : ''}
       </header>
     </div>
     ${photoGrid}

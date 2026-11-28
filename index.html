@@ -31,6 +31,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <!-- Meta (Facebook) Pixel: same pixel as the Glide guide -->
 <script src="pixel.js"></script>
+<!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
+<script src="clarity.js"></script>
 <script>
   // Same palette as the Glide guide
   tailwind.config = { theme: { extend: {
@@ -845,7 +847,7 @@ function cardHtml(l) {
     </a>
     <div class="flex min-w-0 flex-1 flex-col gap-2 p-3 md:p-4">
       <div class="flex flex-col items-start gap-1.5">${accessBadge(l, true)}${roadBadge(l, true)}</div>
-      ${hasCoords(l) ? `<span class="inline-flex flex-wrap items-center gap-x-1 t-xs text-secondary tabular-nums">${icon('pin', 'ico-xs')}<span>GPS:</span><span class="select-text" title="Long-press the coordinates to copy them">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</span></span>` : ''}
+      ${hasCoords(l) ? `<span data-clarity-mask="true" class="inline-flex flex-wrap items-center gap-x-1 t-xs text-secondary tabular-nums">${icon('pin', 'ico-xs')}<span>GPS:</span><span class="select-text" title="Long-press the coordinates to copy them">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</span></span>` : ''}
       <div class="hidden md:block"><p class="clamp3 t-sm text-secondary">${esc(excerpt(l.description))}</p></div>
       <div class="mt-auto min-w-0 pt-1">
         <button type="button" data-act="dist" data-id="${l.id}" aria-label="Show distance to ${esc(l.name)}" class="${btnTile}" ${du.busy ? 'disabled' : ''}>${icon('nav', 'ico-sm')}${esc(du.label)}</button>
@@ -1143,7 +1145,6 @@ function viewPlace(id) {
   const road = roadInfo(l);
   const gps = hasCoords(l);
   const coords = gps ? `${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}` : '';
-  const maps = gps ? `https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}` : '';
   const busyHere = String(state.busy) === String(l.id);
   loadVideos();
   const pvid = placeVideo(l.id);
@@ -1163,7 +1164,7 @@ function viewPlace(id) {
       <header class="space-y-4">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">${accessBadge(l)}${roadBadge(l)}</div>
         <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(l.name)}</h1>
-        ${gps ? `<div class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coords}</span></span></div>` : ''}
+        ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coords}</span></span></div>` : ''}
       </header>
     </div>
 
@@ -1221,10 +1222,10 @@ function viewPlace(id) {
         </div>
       </details>
     </section>` : `
-    <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
+    <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
-      <a data-act="maps" data-id="${l.id}" href="${maps}" target="_blank" rel="noopener" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</a>
+      <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</button>
     </section>`}
 
     <a href="#/places" class="${btnTertiary}">${icon('back', 'ico-sm')} Back to all places</a>
@@ -1327,12 +1328,13 @@ function viewPrivacy() {
     ['What the app records', 'Local America records basic usage events so the owner can see how the app is used. These include opening the app, viewing a place or place type, tapping Near me, and the purchase steps. Each record can include the kind of event, the place it was about, the browser and device type (for example, Safari on iPhone), the website you came from if your browser shares it (such as Facebook), the short tag at the end of the link you followed if it had one (such as a link posted in a Facebook group), and random codes for your browser and visit. If something on a page breaks, the app also records the error message and the page it happened on, with anything that could be GPS removed, so it can be fixed. Records do not include your name or email address.'],
     ['Your location', 'Near me asks your phone for its location. Your browser asks for permission first, and you can say no. Your location is sent to our database only to work out how far away each place is. The app does not save your location, and the coordinates are never shown to other visitors.'],
     ['Meta (Facebook) Pixel', 'The app uses the Meta Pixel, which reports page views and key steps, such as viewing a place or starting checkout, to Meta. Meta uses this to measure ads and may use it to show ads. Meta may set its own cookies to do this. You can adjust ad settings in your Facebook account, or block the pixel with a browser privacy or ad-blocking tool. Meta’s own privacy policy explains what it does with this information.'],
+    ['Microsoft Clarity', 'The app uses Microsoft Clarity to record anonymous visits, such as where people tap and scroll, so the owner can see what works and improve the site. GPS coordinates and anything you type are hidden from these recordings before they leave your device. Clarity does not get your name, and Microsoft may set its own cookies to do this. Microsoft’s own privacy policy explains what it does with this information.'],
     ['Payments', 'Paid GPS unlocks are processed by Stripe through Stripe Checkout. Local America never sees or stores your card number. Stripe handles payment details under its own privacy policy. After you pay, a random code is saved in your browser so the unlock works on that device. Only a scrambled version of that code is kept on our side. Clearing your browser data removes the saved unlock.'],
     ['Stored items in your browser', 'The app saves a few items in your browser: a random visitor code, a random unlock code, and a visit code that lasts until you close the tab. A visit count also stays in your browser so the app knows when to show the home-screen card. These help the app remember your unlock and count visits without using your name.'],
-    ['Internet (IP) addresses', 'Like any website, the companies that run the app and supply its fonts and code (such as Vercel, Supabase and Google) see your device’s IP address when the app loads, and may keep it in their logs. Stripe and Meta see it too, under their own privacy policies. Local America’s own records don’t include it.'],
+    ['Internet (IP) addresses', 'Like any website, the companies that run the app and supply its fonts and code (such as Vercel, Supabase and Google) see your device’s IP address when the app loads, and may keep it in their logs. Stripe, Meta and Microsoft see it too, under their own privacy policies. Local America’s own records don’t include it.'],
     ['How long things are kept', 'Visit and error records are deleted automatically after 2 years. Purchase records (the place you unlocked, when, and Stripe’s payment reference) are kept as long as the app runs, so your unlock keeps working. Private backup copies may be kept longer.'],
-    ['Your choices', `You can turn off location access in your phone or browser settings, block the Meta Pixel with a privacy tool, or clear your browser data to remove the saved items above. For questions about this page or your information, email ${CFG.CONTACT_EMAIL}.`],
-    ['Changes to this page', 'If the way the app collects information changes, this page will be updated. Last updated November 23, 2026.']
+    ['Your choices', `You can turn off location access in your phone or browser settings, block the Meta Pixel or Microsoft Clarity with a privacy tool, or clear your browser data to remove the saved items above. For questions about this page or your information, email ${CFG.CONTACT_EMAIL}.`],
+    ['Changes to this page', 'If the way the app collects information changes, this page will be updated. Last updated November 28, 2026.']
   ];
   return `
   <article class="mx-auto max-w-3xl space-y-8 text-primary">
@@ -1797,7 +1799,13 @@ document.addEventListener('click', async (e) => {
     if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
     return;
   }
-  if (act === 'maps') { logEvent('open_in_maps', Number(el.dataset.id)); return; }
+  if (act === 'maps') {
+    // The Maps address is built only on tap, so no GPS sits in the page for Clarity to read
+    const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));
+    logEvent('open_in_maps', Number(el.dataset.id));
+    if (l && hasCoords(l)) window.open(`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`, '_blank', 'noopener');
+    return;
+  }
   if (act === 'open-browser') {
     // Asks Android to open this exact page in the phone's default browser.
     // Facebook's browser may ignore it, so the menu tip stays underneath.

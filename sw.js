@@ -32,6 +32,9 @@ self.addEventListener('fetch', (event) => {
   // Never cache Meta pixel traffic: every tracking hit must reach Facebook
   if (url.hostname.endsWith('facebook.com') || url.hostname.endsWith('facebook.net')) return;
 
+  // Never cache Microsoft Clarity: its recordings must reach Clarity, and its settings file stays fresh
+  if (url.hostname.endsWith('clarity.ms') || url.pathname === '/clarity.js') return;
+
   // The private traffic, card maker, towns, pins and trails pages are never cached (and never saved in place of the guide)
   if (url.pathname.endsWith('/traffic.html') || url.pathname.endsWith('/traffic')) return;
   if (url.pathname.endsWith('/cards.html') || url.pathname.endsWith('/cards')) return;
