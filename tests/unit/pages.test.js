@@ -124,3 +124,19 @@ test('pin approvals: no Cave place type', () => {
   assert.ok(!/cave/i.test(list[1]), 'Caves is still a place type a pin can become');
   assert.match(src, /if \(CAVE\.test\(description\)\)/, 'approve should refuse a description about a cave');
 });
+
+test('Clarity: loaded on public pages only, with every GPS spot masked', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const place = fs.readFileSync(path.join(ROOT, 'api/place.js'), 'utf8');
+  assert.ok(html.includes('<script src="clarity.js"></script>'), 'the app loads clarity.js');
+  assert.ok(place.includes('<script src="/clarity.js"></script>'), 'place and town pages load clarity.js');
+  for (const f of ['cards.html', 'pins.html', 'towns.html', 'traffic.html', 'trails.html']) {
+    assert.ok(!/clarity/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} is an owner page and must not load Clarity`);
+  }
+  // Every element that prints coordinates or the Open in Maps link sits under data-clarity-mask
+  assert.ok(/data-clarity-mask="true" class="[^"]*"\>\$\{icon\('pin', 'ico-xs'\)\}<span>GPS:/.test(html), 'list card GPS is masked');
+  assert.equal((html.match(/<section data-clarity-mask="true"[^>]*>\s*<p class="t-xs text-secondary">Coordinates<\/p>/g) || []).length, 1, 'app coordinates box is masked');
+  assert.equal((place.match(/<section data-clarity-mask="true"[^>]*>\s*<p class="t-xs text-secondary">Coordinates<\/p>/g) || []).length, 1, 'place page coordinates box is masked');
+  const js = fs.readFileSync(path.join(ROOT, 'clarity.js'), 'utf8');
+  assert.ok(/la_owner/.test(js), "the owner's browser is never recorded");
+});
