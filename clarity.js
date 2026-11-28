@@ -6,7 +6,7 @@
 // visitor's browser before anything is sent. Typed text is masked by Clarity
 // itself, and Stripe's checkout runs on Stripe's own site, so it is never recorded.
 (function () {
-  var CLARITY_ID = ''; // Clarity: Settings > Overview > Project ID
+  var CLARITY_ID = 'zks9kku8wf'; // Clarity: Settings > Overview > Project ID
 
   if (!CLARITY_ID) return;
 
