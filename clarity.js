@@ -1,9 +1,10 @@
 // Microsoft Clarity for Local America: anonymous screen recordings and heatmaps,
 // so the owner can see where visitors get stuck. The Project ID below is the only
 // thing to change. While it is empty, nothing loads.
-// Privacy: every GPS number on the page and the Open in Maps link carry
-// data-clarity-mask="true", so Clarity blanks them (text and links) in the
-// visitor's browser before anything is sent. Typed text is masked by Clarity
+// Privacy: every GPS number on the page carries data-clarity-mask="true", so
+// Clarity blanks it in the visitor's browser before anything is sent. Clarity
+// sends the address of any tapped link, so the app's Open in Maps is a button
+// with no address in the page (the place pages' Maps link shows for free places only). Typed text is masked by Clarity
 // itself, and Stripe's checkout runs on Stripe's own site, so it is never recorded.
 (function () {
   var CLARITY_ID = 'zks9kku8wf'; // Clarity: Settings > Overview > Project ID
