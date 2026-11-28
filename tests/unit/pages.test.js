@@ -130,13 +130,18 @@ test('Clarity: loaded on public pages only, with every GPS spot masked', () => {
   const place = fs.readFileSync(path.join(ROOT, 'api/place.js'), 'utf8');
   assert.ok(html.includes('<script src="clarity.js"></script>'), 'the app loads clarity.js');
   assert.ok(place.includes('<script src="/clarity.js"></script>'), 'place and town pages load clarity.js');
-  for (const f of ['cards.html', 'pins.html', 'towns.html', 'traffic.html', 'trails.html']) {
+  for (const f of ['cards.html', 'pins.html', 'towns.html', 'traffic.html', 'trails.html', 'trails-beta.html']) {
     assert.ok(!/clarity/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')), `${f} is an owner page and must not load Clarity`);
   }
   // Every element that prints coordinates or the Open in Maps link sits under data-clarity-mask
   assert.ok(/data-clarity-mask="true" class="[^"]*"\>\$\{icon\('pin', 'ico-xs'\)\}<span>GPS:/.test(html), 'list card GPS is masked');
   assert.equal((html.match(/<section data-clarity-mask="true"[^>]*>\s*<p class="t-xs text-secondary">Coordinates<\/p>/g) || []).length, 1, 'app coordinates box is masked');
   assert.equal((place.match(/<section data-clarity-mask="true"[^>]*>\s*<p class="t-xs text-secondary">Coordinates<\/p>/g) || []).length, 1, 'place page coordinates box is masked');
+  const header = /\$\{gps \? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary">/;
+  assert.ok(header.test(html), 'app place header GPS is masked');
+  assert.ok(header.test(place), 'place page header GPS is masked');
+  // Clarity sends the address of any tapped link even when masked, so the app's Maps button has no address in the page
+  assert.ok(!/<a [^>]*data-act="maps"/.test(html), 'the app Open in Maps must be a button, not a link with GPS in it');
   const js = fs.readFileSync(path.join(ROOT, 'clarity.js'), 'utf8');
   assert.ok(/la_owner/.test(js), "the owner's browser is never recorded");
 });

@@ -1145,7 +1145,6 @@ function viewPlace(id) {
   const road = roadInfo(l);
   const gps = hasCoords(l);
   const coords = gps ? `${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}` : '';
-  const maps = gps ? `https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}` : '';
   const busyHere = String(state.busy) === String(l.id);
   loadVideos();
   const pvid = placeVideo(l.id);
@@ -1226,7 +1225,7 @@ function viewPlace(id) {
     <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
-      <a data-act="maps" data-id="${l.id}" href="${maps}" target="_blank" rel="noopener" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</a>
+      <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</button>
     </section>`}
 
     <a href="#/places" class="${btnTertiary}">${icon('back', 'ico-sm')} Back to all places</a>
@@ -1334,7 +1333,7 @@ function viewPrivacy() {
     ['Stored items in your browser', 'The app saves a few items in your browser: a random visitor code, a random unlock code, and a visit code that lasts until you close the tab. A visit count also stays in your browser so the app knows when to show the home-screen card. These help the app remember your unlock and count visits without using your name.'],
     ['Internet (IP) addresses', 'Like any website, the companies that run the app and supply its fonts and code (such as Vercel, Supabase and Google) see your device’s IP address when the app loads, and may keep it in their logs. Stripe, Meta and Microsoft see it too, under their own privacy policies. Local America’s own records don’t include it.'],
     ['How long things are kept', 'Visit and error records are deleted automatically after 2 years. Purchase records (the place you unlocked, when, and Stripe’s payment reference) are kept as long as the app runs, so your unlock keeps working. Private backup copies may be kept longer.'],
-    ['Your choices', `You can turn off location access in your phone or browser settings, block the Meta Pixel with a privacy tool, or clear your browser data to remove the saved items above. For questions about this page or your information, email ${CFG.CONTACT_EMAIL}.`],
+    ['Your choices', `You can turn off location access in your phone or browser settings, block the Meta Pixel or Microsoft Clarity with a privacy tool, or clear your browser data to remove the saved items above. For questions about this page or your information, email ${CFG.CONTACT_EMAIL}.`],
     ['Changes to this page', 'If the way the app collects information changes, this page will be updated. Last updated November 28, 2026.']
   ];
   return `
@@ -1800,7 +1799,13 @@ document.addEventListener('click', async (e) => {
     if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
     return;
   }
-  if (act === 'maps') { logEvent('open_in_maps', Number(el.dataset.id)); return; }
+  if (act === 'maps') {
+    // The Maps address is built only on tap, so no GPS sits in the page for Clarity to read
+    const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));
+    logEvent('open_in_maps', Number(el.dataset.id));
+    if (l && hasCoords(l)) window.open(`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`, '_blank', 'noopener');
+    return;
+  }
   if (act === 'open-browser') {
     // Asks Android to open this exact page in the phone's default browser.
     // Facebook's browser may ignore it, so the menu tip stays underneath.

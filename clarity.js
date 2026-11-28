@@ -10,6 +10,9 @@
 
   if (!CLARITY_ID) return;
 
+  // Only the real site, not previews or test runs
+  if (!/^(www\.)?localamerica\.us$/.test(location.hostname)) return;
+
   // Only real visits, not previews shown inside another page
   var inFrame = false;
   try { inFrame = window.top !== window.self; } catch (e) { inFrame = true; }
