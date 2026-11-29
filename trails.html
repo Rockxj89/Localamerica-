@@ -875,9 +875,12 @@ async function drawLabels() {
   // Road numbers repeat along each road, about every 300 px on screen (Forest Service names every 450 px),
   // only on the part of the road that's on screen (kept off the edges)
   const inner = b.pad(-0.08), placed = new Map();
+  // A road comes in many short pieces, so the distance carries on from one piece to the next
+  // (short pieces would never reach the spacing on their own when zoomed out).
   const along = (paths, gap, add) => {
+    let run = gap / 2;
     paths.forEach((path) => {
-      let prev = null, run = gap / 2;
+      let prev = null;
       path.forEach((pt) => {
         const ll = Array.isArray(pt) ? L.latLng(pt[0], pt[1]) : pt, q = map.latLngToContainerPoint(ll);
         if (prev) {
