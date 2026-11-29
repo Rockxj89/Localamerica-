@@ -1307,7 +1307,7 @@ const PK = {
   camp: { ic: '⛺', title: 'Campgrounds', sub: 'Campgrounds and RV parks, public and private. OpenStreetMap and Overture.', z: 10, name: 'Campground' },
   gas: { ic: '⛽', title: 'Gas', sub: 'Gas stations and truck stops.', z: 12, name: 'Gas station', def: true },
   food: { ic: '🍴', title: 'Food', sub: 'Restaurants, fast food and cafes.', z: 12, name: 'Restaurant', def: true },
-  store: { ic: '🛒', title: 'Stores', sub: 'Walmart, groceries, dollar stores, hardware, farm stores and auto parts.', z: 12, name: 'Store', def: true },
+  store: { ic: '🛒', title: 'Stores', sub: 'Walmart, groceries, dollar stores, hardware, farm stores, auto parts, outdoor and bait shops.', z: 12, name: 'Store', def: true },
   spring: { ic: '💧', title: 'Springs', sub: 'Named and mapped springs. USGS and OpenStreetMap.', z: 11, name: 'Spring' },
   falls: { ic: '💦', title: 'Waterfalls', sub: 'Waterfalls and named falls. USGS and OpenStreetMap.', z: 11, name: 'Waterfall' },
   cave: { ic: '🦇', title: 'Caves', sub: 'Cave openings and show caves. Many are closed to protect bats.', z: 11, name: 'Cave' },
@@ -1394,10 +1394,11 @@ function drawPlaces() {
     const add = (key, ll, icon, pop) => { if (b.contains(ll)) cand.push({ key, ll: L.latLng(ll), icon, pop }); };
     if (k === 'mdc') (mdcAreas || []).forEach((a) => add('m' + a.p, a.p, placeIcons[a.k], () => mdcPop(a)));
     else if (k === 'mines') { for (const rows of mineRows.values()) rows.forEach((m) => add(m.id || 'p' + m.p, m.p, placeIcons.mines, () => minePop(m))); }
-    else { for (const rows of placeRows.values()) for (const r of rows) if (r[0] === k) add(r[2] + ',' + r[3], [r[3], r[2]], placeIcons[k], () => placePop(k, r[1], r[4])); }
-    if (cand.length > PLACE_MAX) { cand.forEach((o) => { o.d = c.distanceTo(o.ll); }); cand.sort((x, y) => x.d - y.d); if (!placeQuiet.has(k)) busy.push(PK[k].title.toLowerCase()); }
+    else { for (const rows of placeRows.values()) for (const r of rows) if (r[0] === k) add(r[2] + ',' + r[3] + (k === 'store' ? ',' + r[1] : ''), [r[3], r[2]], placeIcons[k], () => placePop(k, r[1], r[4])); }
+    const max = PK[k].def ? 150 : PLACE_MAX; // the on-by-default layers keep busy towns light on older phones
+    if (cand.length > max) { cand.forEach((o) => { o.d = c.distanceTo(o.ll); }); cand.sort((x, y) => x.d - y.d); if (!placeQuiet.has(k)) busy.push(PK[k].title.toLowerCase()); }
     const want = new Map();
-    for (const o of cand) { if (want.size >= PLACE_MAX) break; if (!want.has(o.key)) want.set(o.key, o); }
+    for (const o of cand) { if (want.size >= max) break; if (!want.has(o.key)) want.set(o.key, o); }
     for (const [key, m] of marks) if (!want.has(key) && !m.isPopupOpen()) { lay.removeLayer(m); marks.delete(key); }
     for (const [key, o] of want) if (!marks.has(key)) marks.set(key, L.marker(o.ll, { icon: o.icon, keyboard: false }).bindPopup(o.pop).addTo(lay));
   }
