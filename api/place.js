@@ -265,7 +265,7 @@ function placeBody(p, photos, sample, near) {
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
       <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span> ${road.detail}</p>
-      <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${PRICE} you get this spot’s exact GPS coordinates and a button that opens it in Google Maps, so you can navigate straight to it.</p>
+      <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
       ${sample ? `<p class="mt-2 t-sm text-secondary">Here’s what you get: <a href="/places/${esc(sample.slug)}" class="font-medium text-primary underline underline-offset-2 hover:no-underline">${esc(sample.name)}</a> is a free place, and its coordinates are shown openly: <span class="font-mono text-primary">${coordText(sample)}</span></p>` : ''}
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="/#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>

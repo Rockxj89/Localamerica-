@@ -211,7 +211,7 @@ function startMap() {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/trails-sw.js', { scope: location.pathname.replace(/\.html$/, '') }).catch(() => {});
 }
-// Owner-only trails map (only the Local America owner account can open it; not linked from the app).
+// Public trails map (the Map tab and each place's Open in Maps button open it; saved routes and pins stay owner-only).
 // - starts where you are (blue dot), or Willow Springs if location is off
 // - satellite photo underneath (USGS, public domain); the Map button switches to the plain topo map
 // - green = public land (Forest Service land from PAD-US)
@@ -1436,7 +1436,8 @@ function routeLeg(a, b, mode) {
     .then(async () => {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
       try {
-        const r = await fetch(ROUTER + '?json=' + encodeURIComponent(JSON.stringify(body)), { signal: ctl.signal });
+        // Sent as a plain-text POST: the spots stay out of web addresses and server logs, and no CORS preflight is needed
+        const r = await fetch(ROUTER, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: ctl.signal });
         const j = await r.json();
         const legs = j && j.trip && j.trip.legs;
         if (!r.ok || !legs || !legs.length) throw new Error('no route');
@@ -1882,7 +1883,7 @@ else if (goHash) {
   followed = true;
   map.setView([Number(goHash[1]), Number(goHash[2])], 15);
   findIn.value = goHash[1] + ', ' + goHash[2];
-  document.getElementById('find').requestSubmit();
+  document.getElementById('find').dispatchEvent(new Event('submit', { cancelable: true }));
   startLocation(false);
 }
 else startLocation(false);
