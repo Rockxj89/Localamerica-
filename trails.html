@@ -674,7 +674,7 @@ function drawFs() {
     L.polyline(ll, { renderer, color: info.open ? '#f2b134' : '#a8a29e', weight: info.open ? 4.5 : 2.5, opacity: 1, dashArray: info.open ? null : '6 6', ...round })
       .bindPopup(() => fsPopup(a, info, ll, f.t === 2)).addTo(fsLayer);
     const p0 = ll[0] || [];
-    if (info.open && p0.length) roadLabels.push({ ll: p0[Math.floor(p0.length / 2)], text: fsLabel(a, f.t === 2) });
+    if (info.open && p0.length) roadLabels.push({ ll, bounds: f.bounds || (f.bounds = L.latLngBounds(ll.flat())), text: fsLabel(a, f.t === 2) });
   });
   drawLabels();
 }
@@ -872,15 +872,29 @@ async function drawLabels() {
   const names = z >= 10 ? (await placeNames()).filter((n) => b.contains([n[3], n[2]])) : [];
   if (run !== labelRun) return;
   const items = [];
-  // highway shields: one per route, halfway along the part that is on screen (kept off the edges)
-  const inner = b.pad(-0.1);
+  // Road numbers repeat along each road, about every 300 px on screen (Forest Service names every 450 px),
+  // only on the part of the road that's on screen (kept off the edges)
+  const inner = b.pad(-0.08), placed = new Map();
+  const along = (paths, gap, add) => {
+    paths.forEach((path) => {
+      let prev = null, run = gap / 2;
+      path.forEach((pt) => {
+        const ll = Array.isArray(pt) ? L.latLng(pt[0], pt[1]) : pt, q = map.latLngToContainerPoint(ll);
+        if (prev) {
+          let d = q.distanceTo(prev.q), t0 = 0;
+          while (run + (d - t0) >= gap) {
+            t0 += gap - run; run = 0;
+            const f = t0 / d, at = L.latLng(prev.ll.lat + (ll.lat - prev.ll.lat) * f, prev.ll.lng + (ll.lng - prev.ll.lng) * f);
+            if (inner.contains(at)) add(at);
+          }
+          run += d - t0;
+        }
+        prev = { ll, q };
+      });
+    });
+  };
   mainLabels.forEach((m) => {
-    const on = [];
-    m.ll.forEach((path) => path.forEach((pt, i) => {
-      if (i) { const half = [(pt[0] + path[i - 1][0]) / 2, (pt[1] + path[i - 1][1]) / 2]; if (inner.contains(half)) on.push(half); }
-      if (inner.contains(pt)) on.push(pt);
-    }));
-    if (on.length) items.push({ kind: 'shield' + (m.cls ? ' ' + m.cls : ''), name: m.text, ll: L.latLng(on[Math.floor(on.length / 2)]), pri: 2.7 + m.rank / 10 + on.length / 1e6 });
+    along(m.ll, 300, (ll) => items.push({ kind: 'shield' + (m.cls ? ' ' + m.cls : ''), name: m.text, ll, pri: 2.7 + m.rank / 10, gap: 220 }));
   });
   const LAND = { p: 'peak', v: 'valley', r: 'valley', g: 'valley' };
   names.forEach(([k, name, x, y]) => {
@@ -889,17 +903,20 @@ async function drawLabels() {
     else if (k === 'p' && z >= 12) items.push({ kind: 'peak', name, ll, pri: 2.5 });
     else if (LAND[k] && k !== 'p' && z >= 13) items.push({ kind: 'valley', name, ll, pri: 0 });
   });
-  if (z >= 13) roadLabels.forEach((r) => { if (b.contains(r.ll) && r.text) items.push({ kind: 'road', name: r.text, ll: r.ll, pri: 2 }); });
+  if (z >= 13) roadLabels.forEach((r) => { if (r.text && b.intersects(r.bounds)) along(r.ll, 450, (ll) => items.push({ kind: 'road', name: r.text, ll, pri: 2, gap: 320 })); });
   items.sort((x, y) => y.pri - x.pri);
   const taken = [], seen = new Set(), out = [];
   for (const it of items) {
-    const k = it.kind + it.name; if (seen.has(k)) continue;
+    const k = it.kind + it.name;
     const p = map.latLngToContainerPoint(it.ll);
+    // a name shows once; a road number or road name again only far enough from its last copy
+    if (it.gap ? (placed.get(k) || []).some((o) => o.distanceTo(p) < it.gap) : seen.has(k)) continue;
     const w = it.name.length * (it.kind === 'town' ? 8.5 : 7.5) + 16, h = it.kind === 'peak' ? 44 : it.kind.startsWith('shield') ? 24 : 22;
     const box = [p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2];
     if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
     taken.push(box); seen.add(k); out.push(it);
-    if (out.length >= 45) break;
+    if (it.gap) { if (!placed.has(k)) placed.set(k, []); placed.get(k).push(p); }
+    if (out.length >= 70) break;
   }
   labelLayer.clearLayers();
   out.forEach((it) => {
