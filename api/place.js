@@ -232,7 +232,6 @@ function placeBody(p, photos, sample, near) {
   const road = roadInfo(p);
   const label = S.catLabel(p.category);
   const gps = hasGps(p);
-  const maps = gps ? `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : '';
 
   const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paidgreen'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
   const roadLabel = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${road.tone}">${icon(road.icon, 'ico-sm')}<span>${road.label}</span></span>`;
@@ -258,10 +257,7 @@ function placeBody(p, photos, sample, near) {
     <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${p.latitude}, ${p.longitude}</p>
-      <div class="mt-4 flex flex-wrap gap-3">
-        <button type="button" data-act="trailmap" class="${btnSecondary}">${icon('map', 'ico-sm')} Open in trails map</button>
-        <a data-act="maps" href="${esc(maps)}" target="_blank" rel="noopener" class="${btnSecondary}">Open in Google Maps ${icon('external', 'ico-sm')}</a>
-      </div>
+      <button type="button" data-act="maps" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
     </section>` : `
     <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <div class="flex items-center gap-3">

@@ -1228,10 +1228,7 @@ function viewPlace(id) {
     <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
-      <div class="mt-4 flex flex-wrap gap-3">
-        <button type="button" data-act="trailmap" data-id="${l.id}" class="${btnSecondary}">${icon('map', 'ico-sm')} Open in trails map</button>
-        <button type="button" data-act="maps" data-id="${l.id}" class="${btnSecondary}">Open in Google Maps ${icon('external', 'ico-sm')}</button>
-      </div>
+      <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
     </section>`}
 
     <a href="#/places" class="${btnTertiary}">${icon('back', 'ico-sm')} Back to all places</a>
@@ -1805,17 +1802,12 @@ document.addEventListener('click', async (e) => {
     if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
     return;
   }
-  if (act === 'trailmap') {
-    // Opens our own trails map on this spot. The spot rides in the # part, which never leaves the phone.
-    const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));
-    if (l && hasCoords(l)) location.href = `/trails.html#go=${l.latitude},${l.longitude}`;
-    return;
-  }
   if (act === 'maps') {
-    // The Maps address is built only on tap, so no GPS sits in the page for Clarity to read
+    // The map address is built only on tap, so no GPS sits in the page for Clarity to read
     const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));
     logEvent('open_in_maps', Number(el.dataset.id));
-    if (l && hasCoords(l)) window.open(`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`, '_blank', 'noopener');
+    // Opens our own trails map on this spot. The spot rides in the # part, which never leaves the phone.
+    if (l && hasCoords(l)) location.href = `/trails.html#go=${l.latitude},${l.longitude}`;
     return;
   }
   if (act === 'open-browser') {

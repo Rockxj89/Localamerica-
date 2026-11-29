@@ -1863,7 +1863,7 @@ document.getElementById('find').addEventListener('submit', (e) => {
 const qs = new URLSearchParams(location.search);
 const at = qs.get('at');
 const atLL = at ? at.split(',').map(Number) : [];
-// A place page's "Open in trails map" button sends its spot as #go=lat,lng (kept in the # part so it never reaches a server)
+// A place page's "Open in Maps" button sends its spot as #go=lat,lng (kept in the # part so it never reaches a server)
 const goHash = /^#go=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(location.hash);
 if (atLL.length === 2 && atLL.every(Number.isFinite)) { showMe(atLL); followed = true; map.setView(me, 14); }
 else if (goHash) {

@@ -207,8 +207,8 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (act === 'unlock') startUnlock(el);
-    else if (act === 'maps') logEvent('open_in_maps', placeId);
-    else if (act === 'trailmap') {
+    else if (act === 'maps') {
+      logEvent('open_in_maps', placeId);
       // Opens our own trails map on this spot, read from the coordinates box when tapped
       var box = el.closest('section');
       var m = box && /(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/.exec((box.querySelector('.font-mono') || {}).textContent || '');
