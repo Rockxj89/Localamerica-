@@ -161,6 +161,19 @@
   #planbar .pb-name[hidden] { display: none; }
   #planbar small { display: block; color: #a8a29e; font-size: 11px; margin-top: 4px; }
   #planbar small a { color: var(--tan); }
+  #pb-go { display: block; width: 100%; margin: 4px 0 6px; padding: 12px; font-size: 17px; }
+  #pb-go[hidden] { display: none; }
+  #navbar { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 1100; max-width: 520px; margin: 0 auto; background: #14532d; color: #fff; border-radius: 16px; box-shadow: 0 2px 14px rgba(0,0,0,.55); padding: 12px 14px 10px; }
+  #navbar[hidden] { display: none; }
+  #navbar .nv-turn { display: flex; align-items: center; gap: 14px; }
+  #nv-arrow { font-size: 40px; line-height: 1; width: 44px; text-align: center; flex: none; }
+  #nv-dist { display: block; font-size: 24px; }
+  #nv-text { font-size: 17px; font-weight: 600; line-height: 1.25; }
+  #navbar .nv-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.2); font-size: 15px; }
+  #navbar .nv-btns { display: flex; gap: 6px; }
+  #navbar .tbtn { padding: 7px 11px; font-size: 14px; }
+  #navbar .tbtn[hidden] { display: none; }
+  body.navigating header, body.navigating #planbar, body.navigating .key, body.navigating #trip-btn, body.navigating #lay-btn { display: none; }
   body.planning #note { top: 200px; }
   body.trip-tap .leaflet-overlay-pane, body.trip-tap .leaflet-overlay-pane *, body.trip-tap .leaflet-marker-pane, body.trip-tap .leaflet-marker-pane * { pointer-events: none !important; }
   body.trip-tap #map { cursor: crosshair; }
@@ -194,7 +207,8 @@
 <button class="mini" id="cred-btn" type="button" aria-expanded="false" aria-label="Show map credits">i</button>
 <div class="key"><span><i class="hwy"></i>Highway</span><span><i></i>Open to drive</span><span><i class="dirt"></i>Other roads</span><span><i class="topo"></i>Topo line</span><span><i class="land"></i>Public land</span><span><i class="pin"></i>Free Local America place</span><span class="k-trail"><i class="easy"></i>Easy trail</span><span class="k-trail"><i class="mod"></i>Moderate</span><span class="k-trail"><i class="hard"></i>Hard</span><span class="k-trail"><i class="unk"></i>Not rated</span></div>
 <div id="trip" role="dialog" aria-label="Trips" aria-hidden="true"><div class="grab"></div><div class="top"><h2 id="trip-title">Trips</h2><button class="close" type="button">Done</button></div><div id="trip-body"></div></div>
-<div id="planbar" hidden><div class="pb-top"><b id="pb-sum">Tap the map to add stops</b><button class="tbtn" id="pb-x" type="button">Close</button></div><div id="pb-modes"></div><div class="tbtns"><button class="tbtn" id="pb-undo" type="button">Undo</button><button class="tbtn" id="pb-clear" type="button">Clear</button><button class="tbtn" id="pb-share" type="button">Share</button><button class="tbtn pri" id="pb-save" type="button">Save</button></div><div class="pb-name" hidden><input id="pb-input" type="text" maxlength="80" placeholder="Name this route" aria-label="Route name"><button class="tbtn pri" id="pb-ok" type="button">Save</button></div><small>Tap a stop to take it out, or drag it to move it. Routes follow roads and trails in OpenStreetMap (routing by Local America’s own server). <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Fix the map</a></small></div>
+<div id="planbar" hidden><div class="pb-top"><b id="pb-sum">Tap the map to add stops</b><button class="tbtn" id="pb-x" type="button">Close</button></div><div id="pb-modes"></div><button class="tbtn pri" id="pb-go" type="button" hidden>Start</button><div class="tbtns"><button class="tbtn" id="pb-undo" type="button">Undo</button><button class="tbtn" id="pb-clear" type="button">Clear</button><button class="tbtn" id="pb-share" type="button">Share</button><button class="tbtn" id="pb-save" type="button">Save</button></div><div class="pb-name" hidden><input id="pb-input" type="text" maxlength="80" placeholder="Name this route" aria-label="Route name"><button class="tbtn pri" id="pb-ok" type="button">Save</button></div><small>Tap a stop to take it out, or drag it to move it. Routes follow roads and trails in OpenStreetMap (routing by Local America’s own server).</small></div>
+<div id="navbar" hidden><div class="nv-turn"><span id="nv-arrow" aria-hidden="true">↑</span><div><b id="nv-dist"></b><div id="nv-text">Starting…</div></div></div><div class="nv-row"><span id="nv-left"></span><span class="nv-btns"><button class="tbtn" id="nv-sound" type="button" aria-pressed="true">Sound on</button><button class="tbtn" id="nv-center" type="button" hidden>Recenter</button><button class="tbtn bad" id="nv-end" type="button">End</button></span></div></div>
 <div id="panel" role="dialog" aria-label="Map layers" aria-hidden="true"><div class="grab"></div><div class="top"><h2>Layers</h2><button class="close" type="button">Done</button></div><div id="panel-body"></div></div>
 <script>
 // ---------- Public map ----------
@@ -375,6 +389,7 @@ function showMe(ll) {
   me = L.latLng(ll);
   if (!meMarker) meMarker = L.marker(me, { icon: meIcon, interactive: false, zIndexOffset: 1000 }).addTo(map);
   else meMarker.setLatLng(me);
+  if (typeof navMove === 'function') navMove();
 }
 function startLocation(centerOnIt) {
   if (!navigator.geolocation) { fallback("This phone isn't sharing its location, so here's Willow Springs."); return; }
@@ -1453,9 +1468,9 @@ function routeLeg(a, b, mode) {
 }
 
 // ----- The planner -----
-const plan = { on: false, mode: 'drive', stops: [], legs: [], editId: null, run: 0, line: [], mi: 0 };
+const plan = { on: false, mode: 'drive', stops: [], legs: [], editId: null, run: 0, line: [], mi: 0, fromMe: false };
 const planLine = L.layerGroup(), stopLayer = L.layerGroup();
-const planbar = document.getElementById('planbar'), pbSum = document.getElementById('pb-sum');
+const planbar = document.getElementById('planbar'), pbSum = document.getElementById('pb-sum'), goBtn = document.getElementById('pb-go');
 const pbName = planbar.querySelector('.pb-name'), pbInput = document.getElementById('pb-input');
 const modeChips = chips(document.getElementById('pb-modes'), Object.entries(MODES), (k) => plan.mode === k, (k) => { plan.mode = k; prefs.tripMode = k; savePrefs(); replan(); });
 if (MODES[prefs.tripMode]) plan.mode = prefs.tripMode;
@@ -1464,7 +1479,7 @@ function tapMode(on) { document.body.classList.toggle('trip-tap', on); if (on) m
 function startPlan(r) {
   if (plan.on && plan.stops.length > 1 && !confirm('Drop the route you are planning now?')) return;
   pinPick = null;
-  plan.on = true; plan.editId = r ? r.id : null; plan.stops = r ? r.stops.map(([a, b]) => L.latLng(a, b)) : [];
+  plan.on = true; plan.fromMe = false; plan.editId = r ? r.id : null; plan.stops = r ? r.stops.map(([a, b]) => L.latLng(a, b)) : [];
   if (r && MODES[r.mode]) plan.mode = r.mode;
   modeChips.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === plan.mode)));
   pbInput.value = r ? r.name : ''; pbName.hidden = true;
@@ -1484,7 +1499,7 @@ document.getElementById('pb-x').onclick = () => {
   if (plan.stops.length > 1 && !confirm('Close without saving this route?')) return;
   endPlan();
 };
-document.getElementById('pb-undo').onclick = () => { plan.stops.pop(); replan(); };
+document.getElementById('pb-undo').onclick = () => { plan.stops.pop(); plan.fromMe = false; replan(); };
 document.getElementById('pb-clear').onclick = () => { plan.stops = []; replan(); };
 document.getElementById('pb-share').onclick = () => { if (plan.line.length > 1) shareGpx(pbInput.value.trim() || 'Route', plan.line, []); };
 document.getElementById('pb-save').onclick = () => {
@@ -1509,11 +1524,11 @@ async function replan() {
   const s = plan.stops, saveBtn = document.getElementById('pb-save'), shareBtn = document.getElementById('pb-share');
   document.getElementById('pb-undo').disabled = !s.length; document.getElementById('pb-clear').disabled = !s.length;
   if (s.length < 2) {
-    planLine.clearLayers(); plan.line = []; plan.mi = 0; saveBtn.disabled = shareBtn.disabled = true;
+    planLine.clearLayers(); plan.line = []; plan.mi = 0; saveBtn.disabled = shareBtn.disabled = true; goBtn.hidden = true;
     pbSum.textContent = s.length ? 'Tap the map to add the next stop' : 'Tap the map to add stops';
     return;
   }
-  saveBtn.disabled = shareBtn.disabled = true;
+  saveBtn.disabled = shareBtn.disabled = true; goBtn.hidden = true;
   pbSum.textContent = 'Finding the way…';
   // draw each part as it comes back
   const parts = new Array(s.length - 1).fill(null);
@@ -1531,15 +1546,16 @@ async function replan() {
   plan.line = []; parts.forEach((p, i) => plan.line.push(...(i ? p.ll.slice(1) : p.ll)));
   plan.mi = parts.reduce((t, p) => t + p.mi, 0);
   const failed = parts.some((p) => p.failed);
-  pbSum.textContent = `${miles(plan.mi).replace(' mi', ' miles')} · ${s.length} stops${failed ? ' · part straight line' : ''}`;
+  pbSum.textContent = `${miles(plan.mi).replace(' mi', ' miles')}${plan.fromMe && s.length === 2 ? ' from you' : ''}${failed ? ' · part straight line' : ''}`;
   if (failed) note("Couldn't find a road or trail for part of it, so that part is a dotted straight line. Move the stop onto a road to try again.", 7000);
   saveBtn.disabled = shareBtn.disabled = false;
+  goBtn.hidden = plan.mode === 'line';
 }
 map.on('click', (e) => {
   if (pinPick) { const ll = e.latlng.wrap(); pinPick = null; tapMode(plan.on); note(''); pinForm(null, ll); return; }
-  if (!plan.on) return;
+  if (!plan.on || nav) return;
   if (plan.stops.length >= MAX_STOPS) { note(`A route can have up to ${MAX_STOPS} stops.`, 4000); return; }
-  plan.stops.push(e.latlng.wrap()); replan();
+  plan.stops.push(e.latlng.wrap()); plan.fromMe = false; replan();
 });
 // Keep a saved line small enough to store: thin out points that don't change its shape
 function thin(line) {
@@ -1847,14 +1863,185 @@ function goPop(ll) {
 }
 // Plans a route from where you are to this spot, on our own route server
 function routeHere(ll) {
+  if (nav) endNav();
   if (!me) { note('Tap the blue button so the map can find you, then try again.', 6000); return; }
   map.closePopup();
   startPlan(null);
   if (!plan.on) return;
-  plan.stops = [L.latLng(me), L.latLng(ll)];
+  plan.stops = [L.latLng(me), L.latLng(ll)]; plan.fromMe = true;
   replan();
   map.fitBounds(L.latLngBounds(plan.stops).pad(0.2));
 }
+// ----- Start: follow the route as you go, with the next turn on top (like a phone's map app) -----
+// Asks our own route server once for turn-by-turn steps from where you are, then works out the next turn on the
+// phone as you move. If you leave the route it asks again. Needs this page open with the screen on (kept awake
+// where the phone allows it); nothing about where you are is saved or sent anywhere but our route server.
+// NAV-MATH-START (plain math, tested on its own)
+const navGeo = {
+  // metres between two [lat, lng] points
+  dist(a, b) {
+    const R = 6371000, toR = Math.PI / 180, dLat = (b[0] - a[0]) * toR, dLng = (b[1] - a[1]) * toR;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toR) * Math.cos(b[0] * toR) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  },
+  // running distance (metres) from the start of the line to each of its points
+  cumulative(line) {
+    const c = [0];
+    for (let i = 1; i < line.length; i++) c.push(c[i - 1] + navGeo.dist(line[i - 1], line[i]));
+    return c;
+  },
+  // closest place on the line to p, looking near the last known segment first: { seg, along, off } in metres
+  snap(line, cum, p, from) {
+    const lo = Math.max(0, (from || 0) - 3), hi = from == null ? line.length - 1 : Math.min(line.length - 1, from + 400);
+    const kx = Math.cos(p[0] * Math.PI / 180) * 111320, ky = 110540;
+    let best = null;
+    for (let i = lo; i < hi; i++) {
+      const ax = (line[i][1] - p[1]) * kx, ay = (line[i][0] - p[0]) * ky, bx = (line[i + 1][1] - p[1]) * kx, by = (line[i + 1][0] - p[0]) * ky;
+      const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+      const off = Math.hypot(ax + t * dx, ay + t * dy);
+      if (!best || off < best.off) best = { seg: i, along: cum[i] + t * (cum[i + 1] - cum[i]), off };
+    }
+    if (from != null && (!best || best.off > 60)) return navGeo.snap(line, cum, p, null);  // jumped: look along the whole line
+    return best || { seg: 0, along: 0, off: navGeo.dist(line[0], p) };
+  },
+  // the next step whose turn is still ahead of `along`, and how far off it is (metres)
+  next(steps, cum, along) {
+    for (const s of steps) { const at = cum[Math.min(s.at, cum.length - 1)]; if (at > along + 8) return { step: s, metres: at - along }; }
+    return { step: steps[steps.length - 1] || null, metres: Math.max(0, cum[cum.length - 1] - along) };
+  },
+  // spoken-style distance: feet under a tenth of a mile, then miles
+  say(m) {
+    const mi = m / 1609.34;
+    if (mi < 0.1) return Math.max(50, Math.round((m * 3.28084) / 50) * 50) + ' ft';
+    return (mi < 10 ? mi.toFixed(1) : Math.round(mi)) + ' mi';
+  },
+};
+// NAV-MATH-END
+const NAV_ARROW = { 1: '↑', 2: '↑', 3: '↑', 4: '⚑', 5: '⚑', 6: '⚑', 7: '↑', 8: '↑', 9: '↗', 10: '↱', 11: '↱', 12: '↻', 13: '↻', 14: '↰', 15: '↰', 16: '↖', 17: '↑', 18: '↗', 19: '↖', 20: '↗', 21: '↖', 22: '↑', 23: '↗', 24: '↖', 25: '↑', 26: '↻', 27: '↑' };
+var nav = null;  // set while following a route; var so the location code can look before this line runs
+const navbar = document.getElementById('navbar'), nvText = document.getElementById('nv-text'), nvDist = document.getElementById('nv-dist');
+const nvLeft = document.getElementById('nv-left'), nvArrow = document.getElementById('nv-arrow'), nvCenter = document.getElementById('nv-center'), nvSound = document.getElementById('nv-sound');
+const navLine = L.layerGroup();
+let navSound = prefs.navSound !== false, wakeLock = null;
+nvSound.textContent = navSound ? 'Sound on' : 'Sound off'; nvSound.setAttribute('aria-pressed', String(navSound));
+function speak(t) {
+  if (!navSound || !t || !window.speechSynthesis) return;
+  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t)); } catch (e) { /* no voice on this phone */ }
+}
+async function keepAwake() {
+  try { if (nav && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { wakeLock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+// Ask the route server for the steps from where you are through the rest of the route
+async function navFetch() {
+  const here = L.latLng(me), rest = nav.stops.slice();
+  if (rest.length && here.distanceTo(rest[0]) < 150) rest.shift();  // already at the first point
+  if (!rest.length) return null;
+  const [costing, costing_options] = COSTING[nav.mode];
+  const body = { locations: [here, ...rest].map((p) => ({ lat: p.lat, lon: p.lng })), costing, costing_options, units: 'miles', directions_type: 'instructions' };
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(ROUTER, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: ctl.signal });
+    const j = await r.json();
+    const legs = j && j.trip && j.trip.legs;
+    if (!r.ok || !legs || !legs.length) return null;
+    const line = [], steps = [];
+    legs.forEach((l) => {
+      const base = line.length, shape = decode6(l.shape || '');
+      line.push(...shape);
+      (l.maneuvers || []).forEach((m) => {
+        const end = m.type === 4 || m.type === 5 || m.type === 6;
+        if (end && legs.length > 1 && l !== legs[legs.length - 1]) return;  // a stop along the way, not the end
+        steps.push({ at: base + (m.begin_shape_index || 0), type: m.type, text: m.instruction || '', soon: m.verbal_transition_alert_instruction || m.verbal_pre_transition_instruction || m.instruction || '', now: m.verbal_pre_transition_instruction || m.instruction || '' });
+      });
+    });
+    if (line.length < 2) return null;
+    return { line, cum: navGeo.cumulative(line), steps };
+  } catch (e) { return null; } finally { clearTimeout(t); }
+}
+function navDraw() {
+  navLine.clearLayers();
+  L.polyline(nav.route.line, { renderer: tripSvg, interactive: false, color: '#111', weight: 11, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(navLine);
+  L.polyline(nav.route.line, { renderer: tripSvg, interactive: false, color: '#3b82f6', weight: 7, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(navLine);
+}
+async function startNav() {
+  if (!me) { note('Tap the blue button so the map can find you, then tap Start.', 6000); return; }
+  if (plan.stops.length < 2 || plan.mode === 'line') return;
+  nav = { stops: plan.stops.slice(1), mode: plan.mode, route: null, seg: null, said: {}, off: 0, asking: false, lastAsk: 0, free: false };
+  document.body.classList.add('navigating'); navbar.hidden = false; tapMode(false);
+  planLine.remove(); stopLayer.remove();
+  nvText.textContent = 'Finding the way…'; nvDist.textContent = ''; nvLeft.textContent = ''; nvArrow.textContent = '↑';
+  speak(' ');  // the first tap unlocks the voice on phones
+  keepAwake();
+  // fresh fixes while following (the everyday location check accepts ones up to 30 seconds old)
+  if (navigator.geolocation) nav.watch = navigator.geolocation.watchPosition((q) => showMe([q.coords.latitude, q.coords.longitude]), () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  const route = await navFetch();
+  if (!nav) return;
+  if (!route) { endNav(); note("Couldn't get turn-by-turn directions from here. Check your signal, or move the start onto a road.", 7000); return; }
+  nav.route = route; navLine.addTo(map); navDraw();
+  map.setView(me, Math.max(map.getZoom(), 16));
+  navMove();
+}
+function endNav() {
+  if (!nav) return;
+  if (nav.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(nav.watch);
+  nav = null;
+  navLine.clearLayers(); navLine.remove();
+  navbar.hidden = true; document.body.classList.remove('navigating');
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* fine */ }
+  if (plan.on) { planLine.addTo(map); stopLayer.addTo(map); tapMode(true); }
+}
+async function navReroute() {
+  if (nav.asking || Date.now() - nav.lastAsk < 15000) return;
+  nav.asking = true; nav.lastAsk = Date.now();
+  nvText.textContent = 'Finding a new way…';
+  const route = await navFetch();
+  if (!nav) return;
+  nav.asking = false;
+  if (route) { nav.route = route; nav.seg = null; nav.off = 0; nav.said = {}; navDraw(); speak('New route.'); }
+  navMove();
+}
+// Runs each time the phone reports where you are
+function navMove() {
+  if (!nav || !nav.route || !me) return;
+  const p = [me.lat, me.lng], r = nav.route;
+  const s = navGeo.snap(r.line, r.cum, p, nav.seg);
+  nav.seg = s.seg;
+  const total = r.cum[r.cum.length - 1], left = Math.max(0, total - s.along);
+  if (left < 40 || navGeo.dist(p, r.line[r.line.length - 1]) < 40) {
+    nvArrow.textContent = '⚑'; nvDist.textContent = ''; nvText.textContent = "You've arrived"; nvLeft.textContent = '';
+    if (!nav.said.end) { nav.said.end = true; speak('You have arrived.'); setTimeout(() => { if (nav && nav.said.end) endNav(); }, 8000); }
+    return;
+  }
+  const limit = nav.mode === 'drive' ? 60 : 40;
+  nav.off = s.off > limit ? nav.off + 1 : 0;
+  if (nav.off >= 2) { navReroute(); return; }
+  const n = navGeo.next(r.steps, r.cum, s.along);
+  if (n.step) {
+    nvArrow.textContent = NAV_ARROW[n.step.type] || '↑';
+    nvDist.textContent = navGeo.say(n.metres);
+    nvText.textContent = n.step.text;
+    const soon = nav.mode === 'drive' ? 400 : 120, now = nav.mode === 'drive' ? 60 : 25;
+    const k = n.step.at;
+    if (n.metres <= now && nav.said[k] !== 'now') { nav.said[k] = 'now'; speak(n.step.now); }
+    else if (n.metres <= soon && !nav.said[k]) { nav.said[k] = 'soon'; speak('In ' + navGeo.say(n.metres).replace(' ft', ' feet').replace(' mi', ' miles') + ', ' + n.step.soon); }
+  }
+  nvLeft.textContent = miles(left / 1609.34).replace(' mi', ' miles') + ' left';
+  if (!nav.free) map.setView(me, map.getZoom(), { animate: true });
+}
+goBtn.addEventListener('click', startNav);
+document.getElementById('nv-end').addEventListener('click', endNav);
+nvSound.addEventListener('click', () => {
+  navSound = !navSound; prefs.navSound = navSound; savePrefs();
+  nvSound.textContent = navSound ? 'Sound on' : 'Sound off'; nvSound.setAttribute('aria-pressed', String(navSound));
+  if (!navSound) try { speechSynthesis.cancel(); } catch (e) { /* fine */ }
+});
+map.on('dragstart', () => { if (nav) { nav.free = true; nvCenter.hidden = false; } });
+const navRecenter = () => { if (nav) { nav.free = false; nvCenter.hidden = true; if (me) map.setView(me, Math.max(map.getZoom(), 15)); } };
+nvCenter.addEventListener('click', navRecenter);
+document.getElementById('me-btn').addEventListener('click', navRecenter);
 const findIn = document.getElementById('find-in');
 document.getElementById('find').addEventListener('submit', (e) => {
   e.preventDefault();
