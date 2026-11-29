@@ -879,6 +879,7 @@ async function drawLabels() {
   const inner = b.pad(-0.08), placed = new Map();
   // Squares are fixed to the ground (not the screen), so the numbers stay put while you scroll.
   const zNow = map.getZoom(), view = map.getPixelBounds();
+  const S = 256 * Math.pow(2, zNow);
   const along = (paths, gap, add) => {
     const best = new Map();
     const take = (x, y) => {
@@ -892,9 +893,11 @@ async function drawLabels() {
     paths.forEach((path) => {
       let prev = null;
       path.forEach((pt) => {
-        const q = map.project(Array.isArray(pt) ? pt : [pt.lat, pt.lng], zNow);
+        // same math as map.project for web maps, without making an object per point (much faster zoomed out)
+        const lat = Array.isArray(pt) ? pt[0] : pt.lat, lng = Array.isArray(pt) ? pt[1] : pt.lng;
+        const q = { x: S * (lng + 180) / 360, y: S * (0.5 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / (2 * Math.PI)) };
         if (prev && !off(prev, q)) {
-          const n = Math.min(50, Math.ceil(q.distanceTo(prev) / 40));
+          const n = Math.min(50, Math.ceil(Math.hypot(q.x - prev.x, q.y - prev.y) / 40));
           for (let i = 1; i <= n; i++) take(prev.x + (q.x - prev.x) * i / n, prev.y + (q.y - prev.y) * i / n);
         } else if (!prev) take(q.x, q.y);
         prev = q;
