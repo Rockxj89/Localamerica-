@@ -316,21 +316,39 @@ function chips(sec, items, isOn, onTap) {
 }
 const renderer = L.canvas({ tolerance: 12, padding: 0.5 }); // draws half a screen past the edges so lines are there as you pan
 
+// Load map squares while you're still moving, not only after you stop (phones normally wait), and fetch
+// a ring of squares just past the edges of the screen (edgeBuffer, in squares), so scrolling shows ground
+// that's already loaded. Only layers that ask for it get the extra ring.
+L.GridLayer.mergeOptions({ updateWhenIdle: false, updateInterval: 150 });
+const _tiledBounds = L.GridLayer.prototype._getTiledPixelBounds;
+L.GridLayer.include({
+  _getTiledPixelBounds(center) {
+    const b = _tiledBounds.call(this, center);
+    const n = this.options.edgeBuffer || 0;
+    if (!n) return b;
+    const t = this.getTileSize().multiplyBy(n);
+    return new L.Bounds(b.min.subtract(t), b.max.add(t));
+  }
+});
 const topo = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', {
-  maxNativeZoom: 16, maxZoom: 19, className: 'base-topo', keepBuffer: 4, crossOrigin: true, attribution: 'Base map: USGS The National Map'
+  maxNativeZoom: 16, maxZoom: 19, className: 'base-topo', keepBuffer: 4, edgeBuffer: 1, crossOrigin: true, attribution: 'Base map: USGS The National Map'
 });
 // On sharp phone screens (2 or 3 screen dots per pixel) each photo square is drawn half size, one zoom step closer,
 // so the picture has twice the detail. These saved squares come back fast (about a tenth of a second each).
 const HI_DPI = (window.devicePixelRatio || 1) >= 1.5;
 const imagery = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', HI_DPI
-  ? { tileSize: 128, zoomOffset: 1, maxNativeZoom: 15, maxZoom: 19, zIndex: 1, keepBuffer: 3, crossOrigin: true, className: 'sat', attribution: 'Base map: USGS The National Map' }
-  : { maxNativeZoom: 16, maxZoom: 19, zIndex: 1, keepBuffer: 4, crossOrigin: true, className: 'sat', attribution: 'Base map: USGS The National Map' }
-).addTo(map);
-// A rough copy of the same photos underneath, from a few big squares, so zooming never shows empty gray squares
-// while the sharp ones load.
+  ? { tileSize: 128, zoomOffset: 1, maxNativeZoom: 15, maxZoom: 19, zIndex: 1, keepBuffer: 3, edgeBuffer: 2, crossOrigin: true, className: 'sat', attribution: 'Base map: USGS The National Map' }
+  : { maxNativeZoom: 16, maxZoom: 19, zIndex: 1, keepBuffer: 4, edgeBuffer: 1, crossOrigin: true, className: 'sat', attribution: 'Base map: USGS The National Map' }
+);
+// A softer copy of the same photos underneath, one zoom step back, drawn in big squares (512 px, so a phone
+// screen needs only a few). It loads fast and runs a full square past the edges of the screen, so when you scroll
+// or zoom, new ground shows a slightly soft photo right away instead of a very blurry one, then sharpens.
 const backstop = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', {
-  maxNativeZoom: 10, maxZoom: 16, zIndex: 0, keepBuffer: 1, crossOrigin: true, className: 'sat'
-}).addTo(map);
+  tileSize: 512, zoomOffset: -1, minNativeZoom: 1, maxNativeZoom: 17, maxZoom: 19, zIndex: 0, keepBuffer: 2, edgeBuffer: 1,
+  crossOrigin: true, className: 'sat'
+});
+backstop.addTo(map); // the soft copy asks first, so it's under the screen before the sharp squares
+imagery.addTo(map);
 
 // Close up, the saved satellite squares above run out of detail (they stop at about 2.4 m per pixel).
 // From zoom 16 Missouri's own statewide aerial photo (6 inch, about 0.15 m per pixel, flown with the leaves off
@@ -347,10 +365,10 @@ const ArcExport = L.TileLayer.extend({
     return this._base + '&bbox=' + bbox;
   }
 });
-const sharp = new ArcExport('', { minZoom: 16, maxNativeZoom: 19, maxZoom: 19, zIndex: 2, tileSize: 256, keepBuffer: 4, updateWhenZooming: false, crossOrigin: true, className: 'sat' });
+const sharp = new ArcExport('', { minZoom: 16, maxNativeZoom: 19, maxZoom: 19, zIndex: 2, tileSize: 256, keepBuffer: 4, edgeBuffer: 1, updateWhenZooming: false, crossOrigin: true, className: 'sat' });
 sharp._base = 'https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer/exportImage?f=image&format=jpgpng&bandIds=0,1,2&bboxSR=3857&imageSR=3857&size=512,512';
 sharp.addTo(map);
-const contours = new ArcExport('', { minZoom: 11, maxZoom: 19, zIndex: 5, className: 'contours', keepBuffer: 4, updateWhenZooming: false, crossOrigin: true });
+const contours = new ArcExport('', { minZoom: 11, maxZoom: 19, zIndex: 5, className: 'contours', keepBuffer: 4, updateWhenZooming: false, updateWhenIdle: true, crossOrigin: true });
 contours._base = 'https://carto.nationalmap.gov/arcgis/rest/services/contours/MapServer/export?f=image&format=png32&transparent=true&bboxSR=3857&imageSR=3857&size=512,512';
 // Zoomed out: only the bold every-5th lines, no numbers. From zoom 15: heights you can read. Close up (16+): every line.
 // Each 512 px picture is shown at 256 px: dpi 120 keeps the lines hairline thin; close up, dpi 192 makes the numbers big enough to read.
@@ -1192,7 +1210,7 @@ const shade = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/
 toggle(layerSec, 'shade', 'Hill shading', 'Shadows that make ridges and hollows easy to see. USGS.', (v) => { if (v) shade.addTo(map); else shade.remove(); });
 
 // Old topo maps: the oldest USGS topo map for each spot (about 1880s to 1990s), from the USGS map collection hosted by Esri
-const oldTopo = new ArcExport('', { minZoom: 9, maxZoom: 19, maxNativeZoom: 17, zIndex: 4, attribution: 'Old topo maps: USGS Historical Topographic Map Collection, Esri' });
+const oldTopo = new ArcExport('', { updateWhenIdle: true, minZoom: 9, maxZoom: 19, maxNativeZoom: 17, zIndex: 4, attribution: 'Old topo maps: USGS Historical Topographic Map Collection, Esri' });
 oldTopo._base = 'https://historical1.arcgis.com/arcgis/rest/services/USA_Historical_Topo_Maps/ImageServer/exportImage?f=image&format=jpg&bboxSR=3857&imageSR=3857&size=512,512&mosaicRule='
   + encodeURIComponent('{"mosaicMethod":"esriMosaicAttribute","sortField":"DateCurrent","sortValue":"1800","ascending":true,"where":"Map_Scale<=62500"}');
 // Switch hidden Nov 27, 2026 at the owner's ask; the layer stays here. To bring it back, call addOldTopoSwitch().
