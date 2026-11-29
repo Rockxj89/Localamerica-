@@ -172,6 +172,7 @@
   .pop .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .pop .acts button { border: 1px solid #d6d3d1; background: #fff; color: #1c1917; border-radius: 8px; padding: 6px 10px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
   .pop .acts button.bad { color: #b91c1c; border-color: #fecaca; }
+  .pop .acts button.go { background: #15803d; border-color: #15803d; color: #fff; }
 </style>
 </head>
 <body>
@@ -1839,8 +1840,19 @@ function goPop(ll) {
     me ? el('div', { text: miles(me.distanceTo(ll) / 1609.34) + ' from you (straight line)' }) : null,
     MISSOURI.contains(ll) ? null : el('div', { class: 'small', text: 'Outside Missouri, so some layers stop short of here.' }),
     el('div', { class: 'acts' },
+      el('button', { type: 'button', class: 'go', text: 'Directions from me', on: { click: () => routeHere(ll) } }),
       el('button', { type: 'button', text: 'Save as my pin', on: { click: () => { map.closePopup(); pinForm(null, ll); } } }),
       el('button', { type: 'button', class: 'bad', text: 'Clear', on: { click: () => { if (goMarker) { map.removeLayer(goMarker); goMarker = null; } findIn.value = ''; } } })));
+}
+// Plans a route from where you are to this spot, on our own route server
+function routeHere(ll) {
+  if (!me) { note('Tap the blue button so the map can find you, then try again.', 6000); return; }
+  map.closePopup();
+  startPlan(null);
+  if (!plan.on) return;
+  plan.stops = [L.latLng(me), L.latLng(ll)];
+  replan();
+  map.fitBounds(L.latLngBounds(plan.stops).pad(0.2));
 }
 const findIn = document.getElementById('find-in');
 document.getElementById('find').addEventListener('submit', (e) => {
