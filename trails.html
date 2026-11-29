@@ -398,7 +398,7 @@ function miniToggle(id, cls) {
 }
 miniToggle('key-btn', 'key-open');
 miniToggle('cred-btn', 'creds-open');
-map.attributionControl.addAttribution('Roads: Forest Service; Public land: USGS PAD-US; © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors');
+map.attributionControl.addAttribution('Roads: Forest Service; Public land: Forest Service and USGS PAD-US; © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let noteTimer;
@@ -500,27 +500,120 @@ function placeAndYou(latlngs) {
 }
 
 // ---------- Public land (green) ----------
-// Drawn first on the same canvas as the roads, so roads sit on top and win a tap when you're close
+// Drawn under everything else on the same canvas as the roads, so roads win a tap when you're close
 // to one; a tap anywhere else inside the green says what land it is.
+// Zoomed out: a lighter whole-state copy (trails-data/public-land-v2.json). Zoomed in (LAND_DETAIL_ZOOM and up):
+// the exact lines, every corner kept, from trails-data/public-land-mo.bin, cut into small squares like the dirt
+// roads, so the phone only downloads the squares on screen. Both files live on our own site. Mark Twain land comes from the Forest
+// Service's own ownership map; other public land from USGS PAD-US.
+const LAND_STYLE = { color: '#bbf7d0', weight: 2, opacity: 0.85 };
+const LAND_FILL = { fillColor: '#4ade80', fillOpacity: 0.16 };
+const LAND_DETAIL_ZOOM = 11;
 function landPopup(a) {
   const name = a.n ? `${a.k}: ${a.n}` : a.k;
   const access = a.o ? 'Open to the public.' : 'Open to the public with some limits. Check the rules before you go.';
-  return `<div class="pop"><h3>${esc(name)}</h3><div>${access}</div>${me ? `<div>${miles(nearestOnLand(a.ll) / 1609.34)} from you</div>` : ''}
+  return `<div class="pop"><h3>${esc(name)}</h3><div>${access}</div>${me ? `<div>${landFromYou(a)}</div>` : ''}
     <div class="small">Public land from USGS PAD-US and the Forest Service. Driving is only allowed on roads marked open.</div></div>`;
 }
-function nearestOnLand(rings) {
-  let best = Infinity;
-  for (const ring of rings) for (const p of ring) best = Math.min(best, me.distanceTo(p));
-  return best;
+// Inside the land: "You're on it". Outside: miles to the closest edge (the exact edge when zoomed in).
+function inRing(p, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a.lat > p.lat) !== (b.lat > p.lat) && p.lng < ((b.lng - a.lng) * (p.lat - a.lat)) / (b.lat - a.lat) + a.lng) inside = !inside;
+  }
+  return inside;
 }
+function segMeters(p, a, b) {
+  const k = Math.cos(p.lat * Math.PI / 180) * 111320, m = 110540;
+  const ax = (a.lng - p.lng) * k, ay = (a.lat - p.lat) * m, bx = (b.lng - p.lng) * k, by = (b.lat - p.lat) * m;
+  const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+function landFromYou(a) {
+  const polys = a.polys || [a.ll], edges = a.edges || a.ll;
+  if (polys.some((p) => inRing(me, p[0]) && !p.slice(1).some((h) => inRing(me, h)))) return "You're on it";
+  let best = Infinity;
+  for (const line of edges) for (let i = 1; i < line.length; i++) best = Math.min(best, segMeters(me, line[i - 1], line[i]));
+  return miles(best / 1609.34) + ' from you';
+}
+const landLayer = L.layerGroup().addTo(map);   // zoomed-out copy
+const landDetail = L.layerGroup();              // exact squares
 function drawLand(j) {
   (j.areas || []).forEach((a) => {
     a.ll = a.r.map((ring) => ring.map(([x, y]) => L.latLng(y, x)));
-    L.polygon(a.ll, { renderer, color: '#bbf7d0', weight: 2, opacity: 0.85, fillColor: '#4ade80', fillOpacity: 0.16 })
-      .bindPopup(() => landPopup(a)).addTo(landLayer);
+    L.polygon(a.ll, { renderer, ...LAND_STYLE, ...LAND_FILL })
+      .bindPopup(() => landPopup(a)).addTo(landLayer).bringToBack();
   });
 }
-const landLayer = L.layerGroup().addTo(map);
+// Exact squares: same file layout as the dirt roads (10-digit header length, header JSON, then gzip pieces)
+const LAND_FILE = '/trails-data/public-land-mo.bin?v=1'; // change v when the file is rebuilt
+let landIdx = null, landStart = 0, landIdxP = null, landFailed = false, landWhole = null;
+const landAsked = new Set(), landAreas = new Map();
+async function landRange(from, to) {
+  if (landWhole) return landWhole.slice(from, to + 1);
+  const r = await fetch(LAND_FILE, { headers: { Range: `bytes=${from}-${to}` } });
+  if (!r.ok) throw new Error(r.status);
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (r.status === 206) return b;
+  landWhole = b;
+  return b.slice(from, to + 1);
+}
+async function landIndex() {
+  let head = await landRange(0, 65535);
+  const len = +new TextDecoder().decode(head.slice(0, 10));
+  if (!len) throw new Error('bad file');
+  if (10 + len > head.length) head = await landRange(0, 9 + len);
+  landIdx = JSON.parse(new TextDecoder().decode(head.slice(10, 10 + len)));
+  landStart = 10 + len;
+}
+function drawLandPiece([ki, n, o, id, fill, edges]) {
+  let a = landAreas.get(id);
+  if (!a) { a = { k: landIdx.kinds[ki], n, o, polys: [], edges: [] }; landAreas.set(id, a); }
+  const toLL = (line) => line.map(([x, y]) => L.latLng(y, x));
+  fill.forEach((poly) => {
+    const ll = poly.map(toLL);
+    a.polys.push(ll);
+    L.polygon(ll, { renderer, stroke: false, ...LAND_FILL }).bindPopup(() => landPopup(a)).addTo(landDetail).bringToBack();
+  });
+  edges.forEach((line) => {
+    const ll = toLL(line);
+    a.edges.push(ll);
+    L.polyline(ll, { renderer, interactive: false, ...LAND_STYLE }).addTo(landDetail);
+  });
+}
+async function loadLandDetail() {
+  if (landFailed || map.getZoom() < LAND_DETAIL_ZOOM) return;
+  try { await (landIdxP = landIdxP || landIndex()); }
+  catch (e) { landFailed = true; showLandDetail(); note("Couldn't load the exact public land lines. Showing the rougher ones.", 6000); return; }
+  const C = landIdx.cell, b = map.getBounds().pad(0.2), keys = [];
+  for (let i = Math.floor(b.getWest() / C); i <= Math.floor(b.getEast() / C); i++) {
+    for (let j = Math.floor(b.getSouth() / C); j <= Math.floor(b.getNorth() / C); j++) {
+      const k = i + '_' + j;
+      if (landIdx.tiles[k] && !landAsked.has(k)) { landAsked.add(k); keys.push(k); }
+    }
+  }
+  await Promise.all(keys.map(async (k) => {
+    const [off, len] = landIdx.tiles[k];
+    try { (await gunzipJson(await landRange(landStart + off, landStart + off + len - 1))).forEach(drawLandPiece); }
+    catch (e) { landAsked.delete(k); }
+  }));
+  landToBack();
+}
+// Keep the land under the roads: edges just under everything, then the green fill under the edges
+function landToBack() {
+  landDetail.eachLayer((l) => { if (!(l instanceof L.Polygon)) l.bringToBack(); });
+  landDetail.eachLayer((l) => { if (l instanceof L.Polygon) l.bringToBack(); });
+}
+// Switch between the zoomed-out copy and the exact squares
+function showLandDetail() {
+  const detail = !landFailed && map.getZoom() >= LAND_DETAIL_ZOOM;
+  if (detail && !map.hasLayer(landDetail)) { landLayer.remove(); landDetail.addTo(map); landToBack(); }
+  else if (!detail && !map.hasLayer(landLayer)) { landDetail.remove(); landLayer.addTo(map); landLayer.eachLayer((l) => l.bringToBack()); }
+}
+map.on('zoomend', showLandDetail);
+map.on('moveend', loadLandDetail);
 
 // ---------- Forest Service roads and trails open to vehicles ----------
 const fsLayer = L.layerGroup().addTo(map);
@@ -658,8 +751,8 @@ async function loadDirt() {
   if (features.length) drawDirt({ type: 'FeatureCollection', features });
 }
 
-Promise.allSettled([getJson(DATA + 'fs-roads.json'), getJson(DATA + 'public-land.json')]).then(([fs, land]) => {
-  if (land.status === 'fulfilled') { drawLand(land.value); roadLow.eachLayer((l) => l.bringToFront()); roadHigh.eachLayer((l) => l.bringToFront()); if (map.hasLayer(fsLayer)) { fsLayer.remove(); fsLayer.addTo(map); } }
+Promise.allSettled([getJson(DATA + 'fs-roads.json'), getJson('/trails-data/public-land-v2.json?v=1')]).then(([fs, land]) => {
+  if (land.status === 'fulfilled') { drawLand(land.value); showLandDetail(); loadLandDetail(); }
   else note("Couldn't load the public land. Pull down to reload the page.", 6000);
   // dirt roads start after the land so they draw above it, and load more as the map moves
   loadDirt();
