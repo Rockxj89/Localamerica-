@@ -2161,9 +2161,10 @@ function roadNames(n) {
   let m;
   if ((m = /^I-(\S+)$/.exec(n))) return { name: 'I-' + m[1], alts: [m[1], 'i ' + m[1], 'i' + m[1], 'interstate ' + m[1], 'highway ' + m[1]] };
   if ((m = /^US (\S+)$/.exec(n))) return { name: 'US ' + m[1], alts: [m[1], 'us ' + m[1], 'us highway ' + m[1], 'highway ' + m[1], 'hwy ' + m[1]] };
-  if ((m = /^(?:Hwy|Rte) (\S+)$/.exec(n))) {
-    const v = m[1];
-    return { name: (/\d/.test(v) ? 'Highway ' : 'Route ') + v, alts: [v, 'highway ' + v, 'hwy ' + v, 'route ' + v, 'rte ' + v, 'rt ' + v, 'state highway ' + v, 'state route ' + v, 'mo ' + v] };
+  if ((m = /^(Hwy|Rte|State Highway|State Hwy|State Route|MO|Highway|Route) (\S+)$/i.exec(n))) {
+    const v = m[2];
+    // short forms read as Missourians say them; a name like "Route 66" stays as it is
+    return { name: /^(highway|route)$/i.test(m[1]) ? n : (/\d/.test(v) ? 'Highway ' : 'Route ') + v, alts: [v, 'highway ' + v, 'hwy ' + v, 'route ' + v, 'rte ' + v, 'rt ' + v, 'state highway ' + v, 'state route ' + v, 'mo ' + v] };
   }
   if ((m = /^(?:County Road|County Rd|CR)\s+(\S+)$/i.exec(n))) return { name: n, alts: [m[1], 'county road ' + m[1], 'county rd ' + m[1], 'cr ' + m[1]] };
   if ((m = /^(?:US Forest Service Road|Forest Service Road|Forest Road|Forest Rd|FR|FS|NFSR)\s+(\S+)$/i.exec(n))) return { name: n, alts: [m[1], 'forest road ' + m[1], 'forest service road ' + m[1], 'fr ' + m[1], 'fs ' + m[1]] };
@@ -2202,11 +2203,29 @@ function fsSearchRows() {
   }
   return fsRowsList;
 }
-let searchTowns = [];
+let searchTowns = [], roadRows = [], roadsAsk = null;
+// Roads come in their own file; town and place search never waits for it, and a failed load is tried again next search
+function loadRoadRows(again) {
+  if (roadRows.length || roadsAsk) return;
+  roadsAsk = roadNameRows().then((list) => {
+    const out = [];
+    for (const r of list) {
+      const { name, alts } = roadNames(r[0]), base = searchKeys({ name }, alts), sub = ROAD_SUB[r[1]] || 'Road';
+      let x = 0, y = 0;
+      for (let i = 2; i + 1 < r.length; i += 2) {
+        x += r[i]; y += r[i + 1];
+        out.push({ k: 'road', name: base.name, ll: L.latLng(y / 1e4, x / 1e4), sub, ic: '🛣️', town: 0, road: true, full: base.full, alts: base.alts, words: base.words, kind: base.kind, layer: base.layer });
+      }
+    }
+    roadRows = out;
+    roadsAsk = null;
+    if (out.length) again();
+  });
+}
 let searchP = null;
 function searchRows() {
   return searchP || (searchP = (async () => {
-    const [names, roadList, all] = await Promise.all([placeNames(), roadNameRows(), (async () => {
+    const [names, all] = await Promise.all([placeNames(), (async () => {
       if (!placesWhole) {
         const r = await fetch(PLACES_FILE);
         if (!r.ok) throw new Error(r.status);
@@ -2228,15 +2247,6 @@ function searchRows() {
     }
     for (const o of rows) { o.full = fold(o.name); o.words = o.full.split(' '); o.kind = fold(o.sub).split(' '); o.layer = layerW[o.k] || (layerW[o.k] = PK[o.k] ? fold(PK[o.k].title).split(' ') : []); }
     searchTowns = rows.filter((o) => o.town === 2);
-    // one row per spot along each road; the words are worked out once per road and shared
-    for (const r of roadList) {
-      const { name, alts } = roadNames(r[0]), base = searchKeys({ name }, alts), sub = ROAD_SUB[r[1]] || 'Road';
-      let x = 0, y = 0;
-      for (let i = 2; i + 1 < r.length; i += 2) {
-        x += r[i]; y += r[i + 1];
-        rows.push({ k: 'road', name: base.name, ll: L.latLng(y / 1e4, x / 1e4), sub, ic: '🛣️', town: 0, road: true, full: base.full, alts: base.alts, words: base.words, kind: base.kind, layer: base.layer });
-      }
-    }
     return rows;
   })().catch((e) => { searchP = null; throw e; }));
 }
@@ -2245,7 +2255,7 @@ function findNamed(rows, q) {
   const qw = fold(q).split(' ').filter(Boolean), qf = qw.join(' ');
   if (!qw.length) return [];
   const from = me || map.getCenter(), hits = [];
-  for (const o of rows.concat(fsSearchRows())) {
+  for (const set of [rows, roadRows, fsSearchRows()]) for (const o of set) {
     let byName = true, byKind = true, byLayer = true;
     for (const w of qw) {
       const hit = (x) => x.startsWith(w);
@@ -2262,7 +2272,9 @@ function findNamed(rows, q) {
     let rank;
     if (o.road) {
       const alt = o.alts.includes(qf) ? 0 : o.alts.some((a) => a.startsWith(qf)) ? 1 : 2;
-      rank = o.full === qf || alt === 0 ? 0 : o.full.startsWith(qf) || alt === 1 ? 1 : 2;
+      // a road whose name only starts with what was typed sits just under places ("river" still finds places first)
+      rank = o.full === qf || alt === 0 ? 0 : o.full.startsWith(qf) || alt === 1 ? 1.5 : 2;
+      if (rank === 2 && qf.length < 3) continue; // "ro" or "co" would match most roads; keep typing fast
     } else rank = o.town && o.full === qf ? -1 : o.full === qf || o.full.startsWith(qf + ' ') || byKind ? 0 : byLayer || o.full.startsWith(qf) ? 1 : 2;
     // one letter on its own only finds lettered routes like Route D
     if (qf.length === 1 && !(o.road && rank === 0)) continue;
@@ -2273,7 +2285,9 @@ function findNamed(rows, q) {
   for (const h of hits) {
     if (out.length >= 8) break;
     // a road shows once for its stretch near you (it has a spot every few miles), a place once per spot
-    if (!out.some((o) => o.k === h.o.k && o.full === h.o.full && o.ll.distanceTo(h.o.ll) < (h.o.road ? 30000 : 1500))) out.push(h.o);
+    const same = out.filter((o) => (o.road && h.o.road ? true : o.k === h.o.k) && o.full === h.o.full);
+    if (h.o.road && same.length >= 2) continue; // a long road like I-44 shows at most twice
+    if (!same.some((o) => o.ll.distanceTo(h.o.ll) < (h.o.road ? 30000 : 1500))) out.push(h.o);
   }
   return out;
 }
@@ -2309,6 +2323,7 @@ let findTimer = 0, findAsk = 0;
 const hideFound = () => { clearTimeout(findTimer); findAsk++; findRes.hidden = true; };
 async function findByName(q, fromTyping) {
   const ask = ++findAsk;
+  loadRoadRows(() => { if (!findRes.hidden && findIn.value.trim() === q) findByName(q, true); });
   let rows;
   try { rows = await searchRows(); } catch (e) {
     if (ask !== findAsk) return;
