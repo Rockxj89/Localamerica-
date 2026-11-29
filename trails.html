@@ -532,8 +532,11 @@ function segMeters(p, a, b) {
   return Math.hypot(ax + t * dx, ay + t * dy);
 }
 function landFromYou(a) {
-  const polys = a.polys || [a.ll], edges = a.edges || a.ll;
-  if (polys.some((p) => inRing(me, p[0]) && !p.slice(1).some((h) => inRing(me, h)))) return "You're on it";
+  const edges = a.edges || a.ll;
+  // exact squares: each piece is [outline, holes...]; zoomed-out copy: outlines and holes in one list (odd count = inside)
+  const inside = a.polys ? a.polys.some((p) => inRing(me, p[0]) && !p.slice(1).some((h) => inRing(me, h)))
+    : a.ll.filter((r) => inRing(me, r)).length % 2 === 1;
+  if (inside) return "You're on it";
   let best = Infinity;
   for (const line of edges) for (let i = 1; i < line.length; i++) best = Math.min(best, segMeters(me, line[i - 1], line[i]));
   return miles(best / 1609.34) + ' from you';
@@ -2593,7 +2596,7 @@ let tries = 0;
 function demoOpen() {
   let first;
   const take = (l) => { if (!first && l.getPopup && l.getPopup()) first = l; };
-  if (openParam === 'fs') fsLayer.eachLayer(take); else if (openParam === 'land') landLayer.eachLayer((l) => { if (!first && /Conservation area: Peck/.test(l.getPopup()._content() || '')) first = l; }); else map.eachLayer((l) => { if (l.feature) take(l); });
+  if (openParam === 'fs') fsLayer.eachLayer(take); else if (openParam === 'land') (map.hasLayer(landDetail) ? landDetail : landLayer).eachLayer((l) => { if (!first && l.getPopup && l.getPopup() && /Conservation area: Peck/.test(l.getPopup()._content() || '')) first = l; }); else map.eachLayer((l) => { if (l.feature) take(l); });
   if (!first) { if (++tries < 30) setTimeout(demoOpen, 1000); return; }
   const ll = first.getLatLngs().flat(3); first.openPopup(ll[Math.floor(ll.length / 2)]);
 }
