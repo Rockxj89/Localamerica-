@@ -2186,18 +2186,19 @@ let fsRowsFor = null, fsRowsList = [];
 function fsSearchRows() {
   if (fsRowsFor === fsFeatures) return fsRowsList;
   fsRowsFor = fsFeatures; fsRowsList = [];
-  const seen = new Set();
   for (const f of fsFeatures) {
     const a = f.a || {}, trail = f.t === 2, id = a.id ? String(a.id).trim() : '';
     const num = id ? (trail ? 'Trail ' : 'Forest Road ') + id : '';
-    const name = a.name && String(a.name).trim() ? titleCase(String(a.name).trim()) : num;
+    // the road's number comes first (it's on the signs); a real name rides along in the small line
+    const own = a.name && !/^(unknown|unnamed|none|n\/?a|null)$/i.test(String(a.name).trim()) ? titleCase(String(a.name).trim()) : '';
+    const name = num || own;
     if (!name || !f.p || !f.p.length) continue;
     const path = f.p.reduce((x, y) => (y.length > x.length ? y : x)), mid = path[path.length >> 1];
-    if (!mid || seen.has(name + '|' + id)) continue;
-    seen.add(name + '|' + id);
+    if (!mid) continue;
     const alts = id ? (trail ? [id, 'trail ' + id] : [id, 'forest road ' + id, 'forest service road ' + id, 'fr ' + id, 'fs ' + id]) : [];
-    if (num && num !== name) alts.push(num);
-    fsRowsList.push(searchKeys({ k: 'fsroad', name, ll: L.latLng(mid[1], mid[0]), sub: trail ? 'Forest Service trail' : 'Forest Service road', ic: '🌲', town: 0, road: true }, alts));
+    if (own && own !== name) alts.push(own);
+    const kind = trail ? 'Forest Service trail' : 'Forest Service road';
+    fsRowsList.push(searchKeys({ k: 'fsroad', name, ll: L.latLng(mid[1], mid[0]), sub: own && own !== name && !own.includes(id) ? kind + ' · ' + own : kind, ic: '🌲', town: 0, road: true }, alts));
   }
   return fsRowsList;
 }
