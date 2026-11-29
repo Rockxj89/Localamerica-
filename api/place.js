@@ -28,6 +28,7 @@ const LOGO = '/Notes_261110_202947_da0.jpg';
 
 // Icons (same drawings as the app)
 const ICON_PATHS = {
+  map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   unlock: '<circle cx="12" cy="16" r="1"/><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
   car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
@@ -231,7 +232,6 @@ function placeBody(p, photos, sample, near) {
   const road = roadInfo(p);
   const label = S.catLabel(p.category);
   const gps = hasGps(p);
-  const maps = gps ? `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : '';
 
   const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paidgreen'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
   const roadLabel = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${road.tone}">${icon(road.icon, 'ico-sm')}<span>${road.label}</span></span>`;
@@ -257,7 +257,7 @@ function placeBody(p, photos, sample, near) {
     <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${p.latitude}, ${p.longitude}</p>
-      <a data-act="maps" href="${esc(maps)}" target="_blank" rel="noopener" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</a>
+      <button type="button" data-act="maps" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
     </section>` : `
     <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <div class="flex items-center gap-3">
@@ -265,7 +265,7 @@ function placeBody(p, photos, sample, near) {
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
       <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span> ${road.detail}</p>
-      <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${PRICE} you get this spot’s exact GPS coordinates and a button that opens it in Google Maps, so you can navigate straight to it.</p>
+      <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
       ${sample ? `<p class="mt-2 t-sm text-secondary">Here’s what you get: <a href="/places/${esc(sample.slug)}" class="font-medium text-primary underline underline-offset-2 hover:no-underline">${esc(sample.name)}</a> is a free place, and its coordinates are shown openly: <span class="font-mono text-primary">${coordText(sample)}</span></p>` : ''}
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="/#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>

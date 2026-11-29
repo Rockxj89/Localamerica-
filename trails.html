@@ -172,6 +172,7 @@
   .pop .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .pop .acts button { border: 1px solid #d6d3d1; background: #fff; color: #1c1917; border-radius: 8px; padding: 6px 10px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
   .pop .acts button.bad { color: #b91c1c; border-color: #fecaca; }
+  .pop .acts button.go { background: #15803d; border-color: #15803d; color: #fff; }
 </style>
 </head>
 <body>
@@ -210,7 +211,7 @@ function startMap() {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/trails-sw.js', { scope: location.pathname.replace(/\.html$/, '') }).catch(() => {});
 }
-// Owner-only trails map (only the Local America owner account can open it; not linked from the app).
+// Public trails map (the Map tab and each place's Open in Maps button open it; saved routes and pins stay owner-only).
 // - starts where you are (blue dot), or Willow Springs if location is off
 // - satellite photo underneath (USGS, public domain); the Map button switches to the plain topo map
 // - green = public land (Forest Service land from PAD-US)
@@ -1435,7 +1436,8 @@ function routeLeg(a, b, mode) {
     .then(async () => {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
       try {
-        const r = await fetch(ROUTER + '?json=' + encodeURIComponent(JSON.stringify(body)), { signal: ctl.signal });
+        // Sent as a plain-text POST: the spots stay out of web addresses and server logs, and no CORS preflight is needed
+        const r = await fetch(ROUTER, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), signal: ctl.signal });
         const j = await r.json();
         const legs = j && j.trip && j.trip.legs;
         if (!r.ok || !legs || !legs.length) throw new Error('no route');
@@ -1839,8 +1841,19 @@ function goPop(ll) {
     me ? el('div', { text: miles(me.distanceTo(ll) / 1609.34) + ' from you (straight line)' }) : null,
     MISSOURI.contains(ll) ? null : el('div', { class: 'small', text: 'Outside Missouri, so some layers stop short of here.' }),
     el('div', { class: 'acts' },
+      el('button', { type: 'button', class: 'go', text: 'Directions from me', on: { click: () => routeHere(ll) } }),
       el('button', { type: 'button', text: 'Save as my pin', on: { click: () => { map.closePopup(); pinForm(null, ll); } } }),
       el('button', { type: 'button', class: 'bad', text: 'Clear', on: { click: () => { if (goMarker) { map.removeLayer(goMarker); goMarker = null; } findIn.value = ''; } } })));
+}
+// Plans a route from where you are to this spot, on our own route server
+function routeHere(ll) {
+  if (!me) { note('Tap the blue button so the map can find you, then try again.', 6000); return; }
+  map.closePopup();
+  startPlan(null);
+  if (!plan.on) return;
+  plan.stops = [L.latLng(me), L.latLng(ll)];
+  replan();
+  map.fitBounds(L.latLngBounds(plan.stops).pad(0.2));
 }
 const findIn = document.getElementById('find-in');
 document.getElementById('find').addEventListener('submit', (e) => {
@@ -1863,7 +1876,16 @@ document.getElementById('find').addEventListener('submit', (e) => {
 const qs = new URLSearchParams(location.search);
 const at = qs.get('at');
 const atLL = at ? at.split(',').map(Number) : [];
+// A place page's "Open in Maps" button sends its spot as #go=lat,lng (kept in the # part so it never reaches a server)
+const goHash = /^#go=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(location.hash);
 if (atLL.length === 2 && atLL.every(Number.isFinite)) { showMe(atLL); followed = true; map.setView(me, 14); }
+else if (goHash) {
+  followed = true;
+  map.setView([Number(goHash[1]), Number(goHash[2])], 15);
+  findIn.value = goHash[1] + ', ' + goHash[2];
+  document.getElementById('find').dispatchEvent(new Event('submit', { cancelable: true }));
+  startLocation(false);
+}
 else startLocation(false);
 const openParam = qs.get('open');
 let tries = 0;

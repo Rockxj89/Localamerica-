@@ -1209,7 +1209,7 @@ function viewPlace(id) {
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
       <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span></p>
-      <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${CFG.UNLOCK_PRICE} you get this spot’s exact GPS coordinates and a button that opens it in Google Maps, so you can navigate straight to it.</p>
+      <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${CFG.UNLOCK_PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
       <div class="mt-5">
         <button type="button" data-act="unlock" data-id="${l.id}" class="${btnPrimaryLg} w-full sm:w-auto" ${state.busy ? 'disabled' : ''}>${busyHere ? 'Opening secure checkout…' : `Unlock GPS for ${CFG.UNLOCK_PRICE}`}</button>
@@ -1228,7 +1228,7 @@ function viewPlace(id) {
     <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
-      <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</button>
+      <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
     </section>`}
 
     <a href="#/places" class="${btnTertiary}">${icon('back', 'ico-sm')} Back to all places</a>
@@ -1803,10 +1803,12 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'maps') {
-    // The Maps address is built only on tap, so no GPS sits in the page for Clarity to read
+    // The map address is built only on tap, so no GPS sits in the page for Clarity to read
     const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));
-    logEvent('open_in_maps', Number(el.dataset.id));
-    if (l && hasCoords(l)) window.open(`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`, '_blank', 'noopener');
+    // The map opens in this same tab, so give the open_in_maps record a moment to send first
+    await Promise.race([logEvent('open_in_maps', Number(el.dataset.id)), new Promise((r) => setTimeout(r, 700))]);
+    // Opens our own trails map on this spot. The spot rides in the # part, which never leaves the phone.
+    if (l && hasCoords(l)) location.href = `/trails.html#go=${l.latitude},${l.longitude}`;
     return;
   }
   if (act === 'open-browser') {
