@@ -1464,7 +1464,10 @@ function placeFail() { if (!placeFailNote) { placeFailNote = true; note("Couldn'
 map.on('moveend', loadPlaces);
 const placeSec = section('places', 'Places', 'Zoom in to see them. Nobody checks these, so call ahead and ask before crossing private land.');
 const placeRow = {};
+// Gas, food, stores and motels are never drawn on the map and have no switch; search still finds them and drops one pin
+const SEARCH_ONLY = new Set(['gas', 'food', 'store', 'lodging']);
 for (const k of Object.keys(PK)) {
+  if (SEARCH_ONLY.has(k)) continue;
   placeRow[k] = toggle(placeSec, 'place-' + k, PK[k].ic + ' ' + PK[k].title, PK[k].sub, (v, tapped) => {
     placeOn[k] = v;
     if (tapped || !v) placeQuiet.delete(k); else placeQuiet.add(k);
@@ -2419,8 +2422,9 @@ function goFound(o) {
   findIn.blur();
   setPanel(false);
   if (goMarker) map.removeLayer(goMarker);
-  // A found place gets its own layer turned on so its pin and the ones near it show (towns and peaks just get the marker)
-  if (o.row && PK[o.k] && !placeOn[o.k]) placeRow[o.k].click();
+  // A found place gets its own layer turned on so its pin and the ones near it show (towns and peaks just get the marker);
+  // gas, food, stores and motels only get their one pin
+  if (o.row && PK[o.k] && !placeOn[o.k] && placeRow[o.k]) placeRow[o.k].click();
   goMarker = L.marker(o.ll, { icon: goIcon, zIndexOffset: 700, title: o.name }).bindPopup(() => goPop(o.ll, o.name, o.sub), { maxWidth: 260 }).addTo(map);
   map.flyTo(o.ll, Math.max(map.getZoom(), o.row ? 16 : o.town ? 13 : 14), { duration: 1.2 });
   map.once('moveend', () => { if (goMarker) goMarker.openPopup(); });
