@@ -1805,7 +1805,8 @@ document.addEventListener('click', async (e) => {
   if (act === 'maps') {
     // The map address is built only on tap, so no GPS sits in the page for Clarity to read
     const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));
-    logEvent('open_in_maps', Number(el.dataset.id));
+    // The map opens in this same tab, so give the open_in_maps record a moment to send first
+    await Promise.race([logEvent('open_in_maps', Number(el.dataset.id)), new Promise((r) => setTimeout(r, 700))]);
     // Opens our own trails map on this spot. The spot rides in the # part, which never leaves the phone.
     if (l && hasCoords(l)) location.href = `/trails.html#go=${l.latitude},${l.longitude}`;
     return;
