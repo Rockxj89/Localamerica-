@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
 <title>Trails · Local America</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -129,12 +128,6 @@
   .pop .uses { color: #15803d; font-weight: 600; }
   .pop .lvl { font-weight: 700; }
   body.locked #map, body.locked .fab, body.locked .key, body.locked #panel, body.locked #trip, body.locked #planbar { display: none; }
-  #gate { display: none; max-width: 420px; margin: 32px auto; padding: 0 16px; text-align: center; }
-  body.locked #gate { display: block; }
-  #gate h2 { font-size: 20px; margin: 0 0 8px; }
-  #gate p { color: var(--muted); margin: 0 0 16px; }
-  #gate .err { background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 14px; }
-  #gate a.go { display: block; background: #15803d; color: #fff; padding: 12px 16px; border-radius: 10px; text-decoration: none; font-weight: 600; }
   .leaflet-control-attribution { display: none; white-space: normal; max-width: min(420px, calc(100vw - 96px)); font-size: 11px; line-height: 1.4; background: rgba(17,17,17,.88) !important; color: #d6d3d1; border-radius: 10px; padding: 6px 9px !important; margin: 0 0 6px 10px !important; }
   body.creds-open .leaflet-control-attribution { display: block; }
   .leaflet-control-attribution a { color: var(--tan); }
@@ -181,13 +174,12 @@
   .pop .acts button.bad { color: #b91c1c; border-color: #fecaca; }
 </style>
 </head>
-<body class="locked">
+<body>
 <header>
   <h1>Trails near you</h1>
   <a href="/">Back to Local America</a>
   <form id="find" role="search" autocomplete="off"><input id="find-in" type="text" enterkeyhint="go" spellcheck="false" placeholder="Search" aria-label="Go to GPS coordinates"><button type="submit" aria-label="Go to these coordinates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button></form>
 </header>
-<div id="gate"><h2 id="gate-title">Checking your sign-in…</h2><p id="gate-text"></p><div id="gate-extra"></div></div>
 <div id="note"></div>
 <div id="map"></div>
 <button class="fab" id="trip-btn" type="button" aria-label="Open trips" aria-expanded="false" aria-controls="trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.4" fill="currentColor"/><circle cx="18" cy="6" r="2.4" fill="currentColor"/><path d="M8 17c4-1 2-6 6-6s3-3 2.5-3.5"/></svg><span>Trips</span></button>
@@ -201,37 +193,16 @@
 <button class="mini" id="cred-btn" type="button" aria-expanded="false" aria-label="Show map credits">i</button>
 <div class="key"><span><i class="hwy"></i>Highway</span><span><i></i>Open to drive</span><span><i class="dirt"></i>Other roads</span><span><i class="topo"></i>Topo line</span><span><i class="land"></i>Public land</span><span><i class="pin"></i>Free Local America place</span><span class="k-trail"><i class="easy"></i>Easy trail</span><span class="k-trail"><i class="mod"></i>Moderate</span><span class="k-trail"><i class="hard"></i>Hard</span><span class="k-trail"><i class="unk"></i>Not rated</span></div>
 <div id="trip" role="dialog" aria-label="Trips" aria-hidden="true"><div class="grab"></div><div class="top"><h2 id="trip-title">Trips</h2><button class="close" type="button">Done</button></div><div id="trip-body"></div></div>
-<div id="planbar" hidden><div class="pb-top"><b id="pb-sum">Tap the map to add stops</b><button class="tbtn" id="pb-x" type="button">Close</button></div><div id="pb-modes"></div><div class="tbtns"><button class="tbtn" id="pb-undo" type="button">Undo</button><button class="tbtn" id="pb-clear" type="button">Clear</button><button class="tbtn" id="pb-share" type="button">Share</button><button class="tbtn pri" id="pb-save" type="button">Save</button></div><div class="pb-name" hidden><input id="pb-input" type="text" maxlength="80" placeholder="Name this route" aria-label="Route name"><button class="tbtn pri" id="pb-ok" type="button">Save</button></div><small>Tap a stop to take it out, or drag it to move it. Routes follow roads and trails in OpenStreetMap (routing by FOSSGIS Valhalla). <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Fix the map</a></small></div>
+<div id="planbar" hidden><div class="pb-top"><b id="pb-sum">Tap the map to add stops</b><button class="tbtn" id="pb-x" type="button">Close</button></div><div id="pb-modes"></div><div class="tbtns"><button class="tbtn" id="pb-undo" type="button">Undo</button><button class="tbtn" id="pb-clear" type="button">Clear</button><button class="tbtn" id="pb-share" type="button">Share</button><button class="tbtn pri" id="pb-save" type="button">Save</button></div><div class="pb-name" hidden><input id="pb-input" type="text" maxlength="80" placeholder="Name this route" aria-label="Route name"><button class="tbtn pri" id="pb-ok" type="button">Save</button></div><small>Tap a stop to take it out, or drag it to move it. Routes follow roads and trails in OpenStreetMap (routing by Local America’s own server). <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Fix the map</a></small></div>
 <div id="panel" role="dialog" aria-label="Map layers" aria-hidden="true"><div class="grab"></div><div class="top"><h2>Layers</h2><button class="close" type="button">Done</button></div><div id="panel-body"></div></div>
 <script>
-// ---------- Owner only ----------
-// Same sign-in as the Traffic page. The map starts only after Supabase confirms this is the owner account.
+// ---------- Public map ----------
+// Open to everyone. It only shows free places (poi_public_locations hides paid GPS). Saved routes and pins
+// stay owner-only: Supabase only lets the owner account read or add them.
 const sb = supabase.createClient('https://ycdlxdijrlfsxvxksyrq.supabase.co', 'sb_publishable_2ExdXbNtW9HpuOGAq1Oa7g_gPdONH_s', {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'la-traffic-auth' }
 });
-function gate(title, text, extra) {
-  document.getElementById('gate-title').textContent = title;
-  document.getElementById('gate-text').textContent = text || '';
-  document.getElementById('gate-extra').innerHTML = extra || '';
-}
-const SIGN_IN = '<a class="go" href="/traffic.html">Go to the Traffic page to sign in</a>';
-(async () => {
-  try {
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) return gate('Sign in to see this page', 'This page is private. It uses the same sign-in as the Traffic page. Sign in there, then come back here.', SIGN_IN);
-    const { data: ok, error } = await sb.rpc('is_traffic_admin');
-    if (error) return gate('Could not check your sign-in', 'Pull down to reload the page.');
-    if (ok !== true) {
-      const email = session.user && session.user.email;
-      await sb.auth.signOut();
-      return gate('Sign in to see this page', `${email || 'That account'} is not allowed to see this page. Sign in with the Local America Gmail.`, SIGN_IN);
-    }
-    document.body.classList.remove('locked');
-    startMap();
-  } catch (e) {
-    gate('Could not check your sign-in', 'Pull down to reload the page.');
-  }
-})();
+startMap();
 
 function startMap() {
 // Phone memory: keeps map squares already seen on this phone (see trails-sw.js). Its scope is this page's own
@@ -1256,7 +1227,7 @@ map.attributionControl.addAttribution('Camping: USDA Forest Service');
 // ---------- Places: river accesses, campgrounds, gas, food, springs, waterfalls, caves, cemeteries, old towns, old mines ----------
 // Most places live in one file on our own site (trails-data/places-mo.bin), cut into 0.25 degree squares like the paths file.
 // Each row: [kind, name, lng, lat, extra]. MDC areas come from the MDC list (whole state) and old mines from USGS (by square).
-const PLACES_FILE = '/trails-data/places-mo.bin?v=1'; // change v when the file is rebuilt
+const PLACES_FILE = '/trails-data/places-mo.bin?v=2'; // change v when the file is rebuilt
 const PK = {
   mdc: { ic: '🛶', title: 'River accesses & conservation areas', sub: 'Boat ramps, river accesses and conservation areas from MDC.', z: 9 },
   camp: { ic: '⛺', title: 'Campgrounds', sub: 'Campgrounds and RV parks, public and private. OpenStreetMap and Overture.', z: 10, name: 'Campground' },
@@ -1401,11 +1372,11 @@ for (const k of Object.keys(PK)) {
 map.attributionControl.addAttribution('Places: MDC; USGS GNIS and MRDS; Overture Maps; © OpenStreetMap contributors');
 
 // ---------- Trips: route builder and your own pins ----------
-// Plan a route by tapping stops; each part follows roads and trails (OpenStreetMap, routed by the free
-// FOSSGIS Valhalla server, at most one ask a second) or a straight line. Saved routes and pins are kept in
+// Plan a route by tapping stops; each part follows roads and trails (OpenStreetMap, routed by Local America's
+// own Valhalla server for Missouri, route.localamerica.us) or a straight line. Saved routes and pins are kept in
 // Supabase under your own sign-in (tables trail_routes and trail_pins); pin photos go to a private bucket,
 // shrunk on the phone first so no camera data or phone GPS is sent. Share makes a GPX file for any map app.
-const ROUTER = 'https://valhalla1.openstreetmap.de/route';
+const ROUTER = 'https://route.localamerica.us/route';
 const PHOTOS = 'trail-pin-photos';
 const MODES = { drive: 'Drive', hike: 'Hike', bike: 'Bike', line: 'Straight line' };
 const COSTING = {
@@ -1459,8 +1430,8 @@ function routeLeg(a, b, mode) {
   if (legCache.has(key)) return legCache.get(key);
   const [costing, costing_options] = COSTING[mode];
   const body = { locations: [{ lat: a.lat, lon: a.lng }, { lat: b.lat, lon: b.lng }], costing, costing_options, units: 'miles', directions_type: 'none' };
-  // the free server asks for no more than one request a second
-  const p = (routerGate = routerGate.then(async () => { const w = 1100 - (Date.now() - lastAsk); if (w > 0) await sleep(w); lastAsk = Date.now(); }))
+  // a small pause between asks keeps our own small server from being swamped
+  const p = (routerGate = routerGate.then(async () => { const w = 250 - (Date.now() - lastAsk); if (w > 0) await sleep(w); lastAsk = Date.now(); }))
     .then(async () => {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
       try {
@@ -1515,7 +1486,7 @@ document.getElementById('pb-undo').onclick = () => { plan.stops.pop(); replan();
 document.getElementById('pb-clear').onclick = () => { plan.stops = []; replan(); };
 document.getElementById('pb-share').onclick = () => { if (plan.line.length > 1) shareGpx(pbInput.value.trim() || 'Route', plan.line, []); };
 document.getElementById('pb-save').onclick = () => {
-  if (!trip.uid) { note('Sign in on the Traffic page to save routes. Share still works.', 6000); return; }
+  if (!trip.uid) { note("Saving routes isn't open to everyone yet. Share still works.", 6000); return; }
   pbName.hidden = false; if (!pbInput.value) pbInput.value = 'Route ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); pbInput.focus(); pbInput.select();
 };
 document.getElementById('pb-ok').onclick = saveRoute;
@@ -1679,7 +1650,7 @@ async function shrink(file) {
   throw new Error('photo too big');
 }
 function pinForm(p, ll) {
-  if (!trip.uid) { note('Sign in on the Traffic page to save pins.', 6000); return; }
+  if (!trip.uid) { note("Saving pins isn't open to everyone yet.", 6000); return; }
   document.getElementById('trip-title').textContent = p ? 'Edit pin' : 'New pin';
   let file = null, drop = false;
   const name = el('input', { type: 'text', maxlength: '80', id: 'pin-name', value: p ? p.name : '' });
@@ -1759,12 +1730,12 @@ function tripMain() {
   const acts = el('div', { class: 'tbtns' },
     el('button', { type: 'button', class: 'tbtn pri', text: 'Plan a route', on: { click: () => startPlan(null) } }),
     el('button', { type: 'button', class: 'tbtn', text: 'Drop a pin', on: { click: () => {
-      if (!trip.uid) { note('Sign in on the Traffic page to save pins.', 6000); return; }
+      if (!trip.uid) { note("Saving pins isn't open to everyone yet.", 6000); return; }
       setTrip(false); pinPick = true; tapMode(true); note('Tap the map where the pin goes.');
     } } }),
     me ? el('button', { type: 'button', class: 'tbtn', text: 'Pin where I am', on: { click: () => pinForm(null, me) } }) : null);
   const kids = [acts];
-  if (!trip.uid) kids.push(el('div', { class: 'empty', text: 'Sign in on the Traffic page to save routes and pins. You can still plan a route and share it.' }));
+  if (!trip.uid) kids.push(el('div', { class: 'empty', text: "Saving routes and pins isn't open to everyone yet. You can still plan a route and share it with any map app." }));
   else {
     kids.push(el('h3', { text: 'Saved routes' }));
     if (!trip.loaded) kids.push(el('div', { class: 'empty', text: 'Loading…' }));
@@ -1806,7 +1777,7 @@ async function loadTrips() {
 const tripSec = section('trips', 'Trips', 'Your saved routes and pins. Only you can see them.');
 toggle(tripSec, 'trip-routes', 'My routes', 'Orange lines', (v) => { if (v) routeLayer.addTo(map); else routeLayer.remove(); }, true);
 toggle(tripSec, 'trip-pins', 'My pins', 'Orange pins, with your photos and notes', (v) => { if (v) myPinLayer.addTo(map); else myPinLayer.remove(); }, true);
-map.attributionControl.addAttribution('Routes: FOSSGIS Valhalla, © OpenStreetMap contributors');
+map.attributionControl.addAttribution('Routes: Valhalla, © OpenStreetMap contributors');
 loadTrips();
 
 // ---------- Start ----------
