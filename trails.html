@@ -888,8 +888,9 @@ async function drawLabels() {
       const o = best.get(k);
       if (!o || d < o.d) best.set(k, { x, y, d });
     };
-    const off = (a, c) => (a.x < view.min.x && c.x < view.min.x) || (a.x > view.max.x && c.x > view.max.x)
-      || (a.y < view.min.y && c.y < view.min.y) || (a.y > view.max.y && c.y > view.max.y);
+    // look one square past the screen edge, so a number doesn't jump as its square slides into view
+    const x0 = view.min.x - gap, x1 = view.max.x + gap, y0 = view.min.y - gap, y1 = view.max.y + gap;
+    const off = (a, c) => (a.x < x0 && c.x < x0) || (a.x > x1 && c.x > x1) || (a.y < y0 && c.y < y0) || (a.y > y1 && c.y > y1);
     paths.forEach((path) => {
       let prev = null;
       path.forEach((pt) => {
@@ -924,8 +925,11 @@ async function drawLabels() {
   });
   if (z >= 13) roadLabels.forEach((r) => { if (r.text && b.intersects(r.bounds)) along(r.ll, 420, (ll) => items.push({ kind: 'road', name: r.text, ll, pri: 2, gap: 300 })); });
   items.sort((x, y) => y.pri - x.pri);
+  // one copy of every route first, then the repeats, so repeats never crowd out other names
+  const got = new Set(), firsts = [], rest = [];
+  items.forEach((it) => { const k = it.kind + it.name; (it.gap && got.has(k) ? rest : firsts).push(it); got.add(k); });
   const taken = [], seen = new Set(), out = [];
-  for (const it of items) {
+  for (const it of firsts.concat(rest)) {
     const k = it.kind + it.name;
     const p = map.latLngToContainerPoint(it.ll);
     // a name shows once; a road number or road name again only far enough from its last copy
