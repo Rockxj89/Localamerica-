@@ -2149,7 +2149,8 @@ const findIn = document.getElementById('find-in'), findRes = document.getElement
 // ----- Search by name: towns, and the places in our own places file (stores, gas, food, motels and the rest) -----
 // The whole places file (under 1 MB) is read once, the first time someone types a name; nothing typed is sent anywhere.
 // Each word typed has to start a word of the name (or of its kind, so "gas" or "atm" finds the closest ones).
-const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’`.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’`.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
+  .replace(/\b(st|mt|ft)\b/g, (w) => ({ st: 'saint', mt: 'mount', ft: 'fort' }[w]));
 const TOWN_KIND = { T: 'Town', t: 'Community', p: 'Peak', v: 'Hollow', r: 'Ridge', g: 'Gap' };
 let searchP = null;
 function searchRows() {
@@ -2165,6 +2166,8 @@ function searchRows() {
       for (const t of Object.values(idx.tiles)) out.push(...await gunzipJson(placesWhole.slice(start + t[0], start + t[0] + t[1])));
       return out;
     })()]);
+    if (!names.length) throw new Error('names');
+    const layerW = {};
     const rows = [];
     for (const n of names) if (n[1] && TOWN_KIND[n[0]]) rows.push({ k: n[0], name: n[1], ll: L.latLng(n[3], n[2]), sub: TOWN_KIND[n[0]], ic: n[0] === 'T' || n[0] === 't' ? '🏘️' : '⛰️', town: n[0] === 'T' ? 2 : n[0] === 't' ? 1 : 0 });
     for (const r of all) {
@@ -2172,7 +2175,7 @@ function searchRows() {
       const label = PK[r[0]].name, sub = PLACE_EXTRA_ONLY.has(r[0]) && r[4] ? r[4] : r[4] ? label + ' · ' + r[4] : label;
       rows.push({ k: r[0], name: r[1] || label, ll: L.latLng(r[3], r[2]), sub, ic: PK[r[0]].ic, town: 0, row: r });
     }
-    for (const o of rows) { o.full = fold(o.name); o.words = o.full.split(' '); o.kind = fold(o.sub).split(' '); o.layer = PK[o.k] ? fold(PK[o.k].title).split(' ') : []; }
+    for (const o of rows) { o.full = fold(o.name); o.words = o.full.split(' '); o.kind = fold(o.sub).split(' '); o.layer = layerW[o.k] || (layerW[o.k] = PK[o.k] ? fold(PK[o.k].title).split(' ') : []); }
     return rows;
   })().catch((e) => { searchP = null; throw e; }));
 }
@@ -2190,14 +2193,19 @@ function findNamed(rows, q) {
       if (!o.layer.some(hit)) byLayer = false;
     }
     if (!byName && !byKind && !byLayer) continue;
-    // 0: the name is what was typed, or starts with it as whole words ("walmart" finds "Walmart Supercenter"), or the
+    // -1: a town with exactly that name; 0: the name is what was typed, or starts with it as whole words ("walmart" finds "Walmart Supercenter"), or the
     // kind is ("gas", "atm", "motel"); 1: the layer is ("motel" also finds cabins) or the name starts with it ("ava"
     // finds Avalon); 2: any word of the name does
-    const rank = o.full === qf || o.full.startsWith(qf + ' ') || byKind ? 0 : byLayer || o.full.startsWith(qf) ? 1 : 2;
+    const rank = o.town && o.full === qf ? -1 : o.full === qf || o.full.startsWith(qf + ' ') || byKind ? 0 : byLayer || o.full.startsWith(qf) ? 1 : 2;
     hits.push({ o, rank, d: from.distanceTo(o.ll) - o.town * 15000 });
   }
   hits.sort((a, b) => a.rank - b.rank || a.d - b.d);
-  return hits.slice(0, 8).map((h) => h.o);
+  const out = [];
+  for (const h of hits) {
+    if (out.length >= 8) break;
+    if (!out.some((o) => o.k === h.o.k && o.full === h.o.full && o.ll.distanceTo(h.o.ll) < 1500)) out.push(h.o);
+  }
+  return out;
 }
 let findShown = [];
 function showFound(list, q) {
@@ -2211,7 +2219,6 @@ function showFound(list, q) {
   }
   findRes.hidden = false;
 }
-const hideFound = () => { findRes.hidden = true; };
 function goFound(o) {
   hideFound();
   findIn.blur();
@@ -2224,10 +2231,15 @@ function goFound(o) {
   map.once('moveend', () => { if (goMarker) goMarker.openPopup(); });
 }
 let findTimer = 0, findAsk = 0;
+const hideFound = () => { clearTimeout(findTimer); findAsk++; findRes.hidden = true; };
 async function findByName(q, fromTyping) {
   const ask = ++findAsk;
   let rows;
-  try { rows = await searchRows(); } catch (e) { if (!fromTyping) note("Couldn't load the place list. Check your signal and try again.", 5000); return; }
+  try { rows = await searchRows(); } catch (e) {
+    if (ask !== findAsk) return;
+    if (fromTyping) { findRes.replaceChildren(el('div', { class: 'none', text: "Couldn't load places. Check your signal." })); findRes.hidden = false; } else note("Couldn't load the place list. Check your signal and try again.", 5000);
+    return;
+  }
   if (ask !== findAsk) return;
   const list = findNamed(rows, q);
   if (!fromTyping && list.length === 1) { goFound(list[0]); return; }
@@ -2243,7 +2255,9 @@ findIn.addEventListener('input', () => {
 });
 findIn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideFound(); findIn.blur(); } });
 findRes.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideFound(); findIn.focus(); } });
-map.on('click movestart', hideFound);
+map.on('click', hideFound);
+map.on('dragstart', hideFound);
+document.addEventListener('pointerdown', (e) => { if (!findRes.hidden && !e.target.closest('#find, #find-res')) hideFound(); });
 document.getElementById('find').addEventListener('submit', (e) => {
   e.preventDefault();
   const r = parseGPS(findIn.value);
