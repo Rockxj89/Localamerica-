@@ -201,7 +201,7 @@
 <header>
   <h1>Trails near you</h1>
   <a href="/">Back to Local America</a>
-  <form id="find" role="search" autocomplete="off"><input id="find-in" type="text" enterkeyhint="go" spellcheck="false" placeholder="Search a town, place or GPS" aria-label="Search a town, a place like Walmart, or GPS numbers" aria-controls="find-res"><button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button></form>
+  <form id="find" role="search" autocomplete="off"><input id="find-in" type="text" enterkeyhint="go" spellcheck="false" placeholder="Search a town, place, road or GPS" aria-label="Search a town, a place like Walmart, a road like Highway 95, or GPS numbers" aria-controls="find-res"><button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button></form>
 </header>
 <div id="find-res" role="listbox" aria-label="Search results" hidden></div>
 <div id="note"></div>
@@ -2152,6 +2152,76 @@ const findIn = document.getElementById('find-in'), findRes = document.getElement
 const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’`.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
   .replace(/\b(st|mt|ft)\b/g, (w) => ({ st: 'saint', mt: 'mount', ft: 'fort' }[w]));
 const TOWN_KIND = { T: 'Town', t: 'Community', p: 'Peak', v: 'Hollow', r: 'Ridge', g: 'Gap' };
+// Road names for search (OpenStreetMap): highways, lettered routes, county roads and gravel or dirt roads, one spot every few miles.
+// Town streets are left out to keep the file small. Rows: [name, kind, x0, y0, dx, dy, ...] in 1/10000 degrees.
+const ROADNAMES_FILE = '/trails-data/roadnames-mo.bin?v=1';
+const ROAD_SUB = ['Interstate', 'US highway', 'State highway', 'Freeway', 'Paved road', 'Road', 'Gravel road', 'Gravel or dirt road', 'Dirt road', 'Dirt track'];
+// What people call a road, so "95", "hwy 95", "highway 95" or "route ad" all find it (already folded)
+function roadNames(n) {
+  let m;
+  if ((m = /^I-(\S+)$/.exec(n))) return { name: 'I-' + m[1], alts: [m[1], 'i ' + m[1], 'i' + m[1], 'interstate ' + m[1], 'highway ' + m[1]] };
+  if ((m = /^US (\S+)$/.exec(n))) return { name: 'US ' + m[1], alts: [m[1], 'us ' + m[1], 'us highway ' + m[1], 'highway ' + m[1], 'hwy ' + m[1]] };
+  if ((m = /^(Hwy|Rte|State Highway|State Hwy|State Route|MO|Highway|Route) (\S+)$/i.exec(n))) {
+    const v = m[2];
+    // short forms read as Missourians say them; a name like "Route 66" stays as it is
+    return { name: /^(highway|route)$/i.test(m[1]) ? n : (/\d/.test(v) ? 'Highway ' : 'Route ') + v, alts: [v, 'highway ' + v, 'hwy ' + v, 'route ' + v, 'rte ' + v, 'rt ' + v, 'state highway ' + v, 'state route ' + v, 'mo ' + v] };
+  }
+  if ((m = /^(?:County Road|County Rd|CR)\s+(\S+)$/i.exec(n))) return { name: n, alts: [m[1], 'county road ' + m[1], 'county rd ' + m[1], 'cr ' + m[1]] };
+  if ((m = /^(?:US Forest Service Road|Forest Service Road|Forest Road|Forest Rd|FR|FS|NFSR)\s+(\S+)$/i.exec(n))) return { name: n, alts: [m[1], 'forest road ' + m[1], 'forest service road ' + m[1], 'fr ' + m[1], 'fs ' + m[1]] };
+  if ((m = /^Farm Road\s+(\S+)$/i.exec(n))) return { name: n, alts: [m[1], 'farm road ' + m[1]] };
+  return { name: n, alts: [] };
+}
+function searchKeys(o, alts) {
+  o.full = fold(o.name); o.alts = alts.map(fold);
+  o.words = [...new Set([...o.full.split(' '), ...o.alts.flatMap((a) => a.split(' '))])];
+  o.kind = []; o.layer = [];
+  return o;
+}
+let roadNamesP = null;
+function roadNameRows() {
+  return roadNamesP || (roadNamesP = fetch(ROADNAMES_FILE).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => gunzipJson(new Uint8Array(b))).catch(() => { roadNamesP = null; return []; }));
+}
+// Forest Service roads and trails come from the map's own copy, once it has loaded
+let fsRowsFor = null, fsRowsList = [];
+function fsSearchRows() {
+  if (fsRowsFor === fsFeatures) return fsRowsList;
+  fsRowsFor = fsFeatures; fsRowsList = [];
+  for (const f of fsFeatures) {
+    const a = f.a || {}, trail = f.t === 2, id = a.id ? String(a.id).trim() : '';
+    const num = id ? (trail ? 'Trail ' : 'Forest Road ') + id : '';
+    // the road's number comes first (it's on the signs); a real name rides along in the small line
+    const own = a.name && !/^(unknown|unnamed|none|n\/?a|null)$/i.test(String(a.name).trim()) ? titleCase(String(a.name).trim()) : '';
+    const name = num || own;
+    if (!name || !f.p || !f.p.length) continue;
+    const path = f.p.reduce((x, y) => (y.length > x.length ? y : x)), mid = path[path.length >> 1];
+    if (!mid) continue;
+    const alts = id ? (trail ? [id, 'trail ' + id] : [id, 'forest road ' + id, 'forest service road ' + id, 'fr ' + id, 'fs ' + id]) : [];
+    if (own && own !== name) alts.push(own);
+    const kind = trail ? 'Forest Service trail' : 'Forest Service road';
+    fsRowsList.push(searchKeys({ k: 'fsroad', name, ll: L.latLng(mid[1], mid[0]), sub: own && own !== name && !own.includes(id) ? kind + ' · ' + own : kind, ic: '🌲', town: 0, road: true }, alts));
+  }
+  return fsRowsList;
+}
+let searchTowns = [], roadRows = [], roadsAsk = null;
+// Roads come in their own file; town and place search never waits for it, and a failed load is tried again next search
+function loadRoadRows(again) {
+  if (roadRows.length || roadsAsk) return;
+  roadsAsk = roadNameRows().then((list) => {
+    const out = [];
+    for (const r of list) {
+      const { name, alts } = roadNames(r[0]), base = searchKeys({ name }, alts), sub = ROAD_SUB[r[1]] || 'Road';
+      let x = 0, y = 0;
+      for (let i = 2; i + 1 < r.length; i += 2) {
+        x += r[i]; y += r[i + 1];
+        out.push({ k: 'road', name: base.name, ll: L.latLng(y / 1e4, x / 1e4), sub, ic: '🛣️', town: 0, road: true, full: base.full, alts: base.alts, words: base.words, kind: base.kind, layer: base.layer });
+      }
+    }
+    roadRows = out;
+    roadsAsk = null;
+    if (out.length) again();
+  });
+}
 let searchP = null;
 function searchRows() {
   return searchP || (searchP = (async () => {
@@ -2176,6 +2246,7 @@ function searchRows() {
       rows.push({ k: r[0], name: r[1] || label, ll: L.latLng(r[3], r[2]), sub, ic: PK[r[0]].ic, town: 0, row: r });
     }
     for (const o of rows) { o.full = fold(o.name); o.words = o.full.split(' '); o.kind = fold(o.sub).split(' '); o.layer = layerW[o.k] || (layerW[o.k] = PK[o.k] ? fold(PK[o.k].title).split(' ') : []); }
+    searchTowns = rows.filter((o) => o.town === 2);
     return rows;
   })().catch((e) => { searchP = null; throw e; }));
 }
@@ -2184,7 +2255,7 @@ function findNamed(rows, q) {
   const qw = fold(q).split(' ').filter(Boolean), qf = qw.join(' ');
   if (!qw.length) return [];
   const from = me || map.getCenter(), hits = [];
-  for (const o of rows) {
+  for (const set of [rows, roadRows, fsSearchRows()]) for (const o of set) {
     let byName = true, byKind = true, byLayer = true;
     for (const w of qw) {
       const hit = (x) => x.startsWith(w);
@@ -2196,14 +2267,27 @@ function findNamed(rows, q) {
     // -1: a town with exactly that name; 0: the name is what was typed, or starts with it as whole words ("walmart" finds "Walmart Supercenter"), or the
     // kind is ("gas", "atm", "motel"); 1: the layer is ("motel" also finds cabins) or the name starts with it ("ava"
     // finds Avalon); 2: any word of the name does
-    const rank = o.town && o.full === qf ? -1 : o.full === qf || o.full.startsWith(qf + ' ') || byKind ? 0 : byLayer || o.full.startsWith(qf) ? 1 : 2;
+    // roads also go by their nicknames: "95", "hwy 95" and "highway 95" are all Highway 95
+    // a road only comes first for its own name or number ("14" finds Highway 14 before County Road 14-504)
+    let rank;
+    if (o.road) {
+      const alt = o.alts.includes(qf) ? 0 : o.alts.some((a) => a.startsWith(qf)) ? 1 : 2;
+      // a road whose name only starts with what was typed sits just under places ("river" still finds places first)
+      rank = o.full === qf || alt === 0 ? 0 : o.full.startsWith(qf) || alt === 1 ? 1.5 : 2;
+      if (rank === 2 && qf.length < 3) continue; // "ro" or "co" would match most roads; keep typing fast
+    } else rank = o.town && o.full === qf ? -1 : o.full === qf || o.full.startsWith(qf + ' ') || byKind ? 0 : byLayer || o.full.startsWith(qf) ? 1 : 2;
+    // one letter on its own only finds lettered routes like Route D
+    if (qf.length === 1 && !(o.road && rank === 0)) continue;
     hits.push({ o, rank, d: from.distanceTo(o.ll) - o.town * 15000 });
   }
   hits.sort((a, b) => a.rank - b.rank || a.d - b.d);
   const out = [];
   for (const h of hits) {
     if (out.length >= 8) break;
-    if (!out.some((o) => o.k === h.o.k && o.full === h.o.full && o.ll.distanceTo(h.o.ll) < 1500)) out.push(h.o);
+    // a road shows once for its stretch near you (it has a spot every few miles), a place once per spot
+    const same = out.filter((o) => (o.road && h.o.road ? true : o.k === h.o.k) && o.full === h.o.full);
+    if (h.o.road && same.length >= 2) continue; // a long road like I-44 shows at most twice
+    if (!same.some((o) => o.ll.distanceTo(h.o.ll) < (h.o.road ? 30000 : 1500))) out.push(h.o);
   }
   return out;
 }
@@ -2211,8 +2295,13 @@ let findShown = [];
 function showFound(list, q) {
   findRes.replaceChildren();
   findShown = list;
-  if (!list.length) findRes.append(el('div', { class: 'none', text: 'Nothing called "' + q + '" on the map. Try a town or a store name, or paste GPS like 36.98123, -91.97456.' }));
+  if (!list.length) findRes.append(el('div', { class: 'none', text: 'Nothing called "' + q + '" on the map. Try a town, a road or a store name, or paste GPS like 36.98123, -91.97456.' }));
   for (const o of list) {
+    if (o.road) {
+      let near = null, nd = Infinity;
+      for (const t of searchTowns) { const d = t.ll.distanceTo(o.ll); if (d < nd) { nd = d; near = t; } }
+      o.sub = (o.sub.split(' · near ')[0]) + (near && nd < 40000 ? ' · near ' + near.name : '');
+    }
     const far = me ? ' · ' + miles(me.distanceTo(o.ll) / 1609.34) : '';
     findRes.append(el('button', { type: 'button', role: 'option', on: { click: () => goFound(o) } },
       el('span', { class: 'ic', text: o.ic }), el('span', {}, el('b', { text: o.name }), el('small', { text: o.sub + far }))));
@@ -2234,6 +2323,7 @@ let findTimer = 0, findAsk = 0;
 const hideFound = () => { clearTimeout(findTimer); findAsk++; findRes.hidden = true; };
 async function findByName(q, fromTyping) {
   const ask = ++findAsk;
+  loadRoadRows(() => { if (!findRes.hidden && findIn.value.trim() === q) findByName(q, true); });
   let rows;
   try { rows = await searchRows(); } catch (e) {
     if (ask !== findAsk) return;
@@ -2245,8 +2335,8 @@ async function findByName(q, fromTyping) {
   if (!fromTyping && list.length === 1) { goFound(list[0]); return; }
   showFound(list, q);
 }
-// GPS numbers stay on the old path; anything with letters (and not a map link) is a name
-const looksLikeName = (v) => /[a-z]{2}/i.test(v) && !/https?:|goo\.gl|maps\.app/.test(v) && !parseGPS(v);
+// GPS numbers stay on the old path; anything with letters, or a short road number like 95 (not a map link), is a name
+const looksLikeName = (v) => (/[a-z]{2}/i.test(v) || /^(\d{1,4}[a-z]?|[a-z])$/i.test(v.trim())) && !/https?:|goo\.gl|maps\.app/.test(v) && !parseGPS(v);
 findIn.addEventListener('input', () => {
   clearTimeout(findTimer);
   const v = findIn.value.trim();
@@ -2264,7 +2354,7 @@ document.getElementById('find').addEventListener('submit', (e) => {
   if (!r) {
     const v = findIn.value.trim();
     if (looksLikeName(v)) { clearTimeout(findTimer); findByName(v, false); return; }
-    note(/goo\.gl|maps\.app/i.test(findIn.value) ? "Short map links can't be read here. Open the link and copy the numbers." : "Type a town or a place like Walmart, or paste GPS like 36.98123, -91.97456", 6000);
+    note(/goo\.gl|maps\.app/i.test(findIn.value) ? "Short map links can't be read here. Open the link and copy the numbers." : "Type a town, a road like Highway 95, or a place like Walmart, or paste GPS like 36.98123, -91.97456", 6000);
     return;
   }
   hideFound();
