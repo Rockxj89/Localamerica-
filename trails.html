@@ -2210,6 +2210,8 @@ const STREETS_FILE = '/trails-data/streets-mo.bin?v=1', STREET_TILE = 0.5;
 // words that only say what kind of street it is, or which end of town, so "main street" also finds East Main Avenue
 const ST_TYPE = new Set(['street', 'st', 'avenue', 'ave', 'av', 'drive', 'dr', 'lane', 'ln', 'road', 'rd', 'boulevard', 'blvd', 'court', 'ct', 'place', 'pl', 'way', 'parkway', 'pkwy', 'circle', 'cir', 'terrace', 'ter', 'trail', 'trl', 'highway', 'hwy', 'plaza', 'square', 'sq']);
 const ST_DIR = new Set(['north', 'south', 'east', 'west', 'n', 's', 'e', 'w', 'northeast', 'northwest', 'southeast', 'southwest', 'ne', 'nw', 'se', 'sw']);
+// search turns "st" into "saint" (St. Louis); after a street's name it means Street ("main st", but "east st louis")
+const stWords = (w) => w.map((x, i) => (x === 'saint' && i > 0 && !ST_DIR.has(w[i - 1]) ? 'street' : x));
 function streetCore(words) {
   let c = words.filter((w) => !ST_TYPE.has(w) && !ST_DIR.has(w));
   if (!c.length) c = words.filter((w) => !ST_TYPE.has(w)); // "North Street" is called North
@@ -2236,7 +2238,9 @@ function streetIndex() {
   })().catch((e) => { streetIdxP = null; throw e; }));
 }
 // Loads the streets in the 3 x 3 squares around a spot (about 100 miles across), then runs again() if any came in
+let streetsAgain = null;
 function loadStreets(at, again) {
+  streetsAgain = again; // a load under way reruns the newest search, not the one that started it
   const gx = Math.floor(at.lng / STREET_TILE), gy = Math.floor(at.lat / STREET_TILE), want = [];
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const t = (gx + i) + ',' + (gy + j); if (!streetTiles.has(t)) want.push(t); }
   if (!want.length) return;
@@ -2249,7 +2253,7 @@ function loadStreets(at, again) {
       try {
         const list = await gunzipJson(await streetRange(start + e[0], start + e[0] + e[1] - 1)), out = [];
         for (const r of list) {
-          const full = fold(r[0]), words = full.split(' '), core = streetCore(words);
+          const full = fold(r[0]), words = full.split(' '), core = streetCore(stWords(words));
           let x = 0, y = 0;
           for (let i = 2; i + 1 < r.length; i += 2) {
             x += r[i]; y += r[i + 1];
@@ -2259,42 +2263,48 @@ function loadStreets(at, again) {
         streetTiles.set(t, out); added = true;
       } catch (err) { streetTiles.delete(t); } // tried again on the next search
     }));
-    if (added) { streetRows = [].concat(...[...streetTiles.values()].filter(Boolean)); again(); }
+    if (added) { streetRows = [].concat(...[...streetTiles.values()].filter(Boolean)); streetsAgain(); }
   }).catch(() => { for (const t of want) streetTiles.delete(t); });
 }
 // A street matches when each word typed is in its name, ignoring Street/Avenue and North/East ("main street" finds East Main
-// Avenue); a word can also be the town it's in ("main ava"). Returns the rank, or -9 for no match.
-function streetRank(o, qw) {
-  // search turns "st" into "saint" (St. Louis); after a street's name it means Street ("main st", but "east st louis")
-  qw = qw.map((w, i) => (w === 'saint' && i > 0 && !ST_DIR.has(qw[i - 1]) ? 'street' : w));
-  const qc = qw.filter((w) => !ST_TYPE.has(w) && !ST_DIR.has(w)), q = qc.length ? qc : streetCore(qw);
+// Avenue); a word can also be the town it's in ("main ava"). streetQuery works the typed words out once per search.
+function streetQuery(qw) {
+  qw = stWords(qw);
+  const qc = qw.filter((w) => !ST_TYPE.has(w) && !ST_DIR.has(w));
+  return { q: qc.length ? qc : streetCore(qw), towns: new Map() };
+}
+// Returns the rank, or -9 for no match
+function streetRank(o, sq) {
   const inName = [], left = [];
-  for (const w of q) (o.words.some((x) => x.startsWith(w)) ? inName : left).push(w);
+  for (const w of sq.q) (o.core.some((x) => x.startsWith(w)) ? inName : left).push(w);
   if (!inName.length) return -9;
-  if (left.length) {
-    if (o.tw === undefined) {
-      let near = null, nd = 15000;
-      for (const t of searchTowns) { const d = t.ll.distanceTo(o.ll); if (d < nd) { nd = d; near = t; } }
-      o.tw = near ? near.words : [];
-    }
-    if (!left.every((w) => o.tw.some((x) => x.startsWith(w)))) return -9;
-  }
   const typed = inName.join(' ');
-  // the whole name typed sits with places of that name, nearest first; a match that needed the town's name comes after
-  // ("bear creek" finds Bear Creek Road before Bear Road near Bull Creek)
-  if (o.coreS === typed) return left.length ? 1 : 0;
+  if (left.length) {
+    // the other words must name a town within about 10 miles; the towns are looked up once per search
+    const key = left.join(' ');
+    let ts = sq.towns.get(key);
+    if (!ts) { ts = searchTowns.filter((t) => left.every((w) => t.words.some((x) => x.startsWith(w)))); sq.towns.set(key, ts); }
+    if (!ts.length || !ts.some((t) => t.ll.distanceTo(o.ll) < 15000)) return -9;
+    // a match that needed the town's name comes after exact ones ("bear creek" finds Bear Creek Road before Bear Road near Bull Creek)
+    return o.coreS === typed ? 1 : typed.length < 3 ? -9 : 2;
+  }
+  // the whole name typed sits with places of that name, nearest first
+  if (o.coreS === typed) return 0;
   if (o.coreS.startsWith(typed)) return 1.5;
   return typed.length < 3 ? -9 : 2;
 }
 // Roads come in their own file; town and place search never waits for it, and a failed load is tried again next search
+let roadsAgain = null;
 function loadRoadRows(again) {
+  roadsAgain = again;
   if (roadRows.length || roadsAsk) return;
   roadsAsk = roadNameRows().then((list) => {
     const out = [];
     for (const r of list) {
       const { name, alts } = roadNames(r[0]), base = searchKeys({ name }, alts), sub = ROAD_SUB[r[1]] || 'Road';
       // a named road with no highway or county number (Main Street, Bear Creek Road) is found the way town streets are
-      const core = alts.length ? null : streetCore(base.full.split(' ')), st = core ? { street: true, core, coreS: core.join(' ') } : {};
+      // ("Old Highway 5" keeps the old way, so "highway 5" still finds it)
+      const core = alts.length || /\d/.test(r[0]) ? null : streetCore(stWords(base.full.split(' '))), st = core ? { street: true, core, coreS: core.join(' ') } : {};
       let x = 0, y = 0;
       for (let i = 2; i + 1 < r.length; i += 2) {
         x += r[i]; y += r[i + 1];
@@ -2303,7 +2313,7 @@ function loadRoadRows(again) {
     }
     roadRows = out;
     roadsAsk = null;
-    if (out.length) again();
+    if (out.length) roadsAgain();
   });
 }
 let searchP = null;
@@ -2338,10 +2348,10 @@ function searchRows() {
 function findNamed(rows, q) {
   const qw = fold(q).split(' ').filter(Boolean), qf = qw.join(' ');
   if (!qw.length) return [];
-  const from = me || map.getCenter(), hits = [];
+  const from = me || map.getCenter(), hits = [], sq = streetQuery(qw);
   for (const set of [rows, roadRows, fsSearchRows(), streetRows]) for (const o of set) {
     if (o.street) {
-      const rank = qf.length < 2 ? -9 : streetRank(o, qw);
+      const rank = qf.length < 2 ? -9 : streetRank(o, sq);
       if (rank !== -9) hits.push({ o, rank, d: from.distanceTo(o.ll) });
       continue;
     }
@@ -2375,9 +2385,10 @@ function findNamed(rows, q) {
     if (out.length >= 8) break;
     // a road shows once for its stretch near you (it has a spot every few miles), a place once per spot
     // a town street shows once per town, up to three towns, with East and West Main counting as one
+    // a named country road (a spot every few miles) shows at most twice, 20 miles apart
     if (h.o.street) {
-      const same = out.filter((o) => o.street && o.coreS === h.o.coreS);
-      if (same.length < 3 && !same.some((o) => o.ll.distanceTo(h.o.ll) < 4000)) out.push(h.o);
+      const town = h.o.k === 'street', same = out.filter((o) => o.street && o.coreS === h.o.coreS);
+      if (same.length < (town ? 3 : 2) && !same.some((o) => o.ll.distanceTo(h.o.ll) < (town ? 4000 : 30000))) out.push(h.o);
       continue;
     }
     const same = out.filter((o) => (o.road && h.o.road ? !o.street : o.k === h.o.k) && o.full === h.o.full);
@@ -2418,9 +2429,10 @@ let findTimer = 0, findAsk = 0;
 const hideFound = () => { clearTimeout(findTimer); findAsk++; findRes.hidden = true; };
 async function findByName(q, fromTyping) {
   const ask = ++findAsk;
-  const rerun = () => { if (!findRes.hidden && findIn.value.trim() === q) findByName(q, true); };
+  const rerun = () => { const v = findIn.value.trim(); if (!findRes.hidden && v && looksLikeName(v)) findByName(v, true); };
   loadRoadRows(rerun);
-  loadStreets(me || map.getCenter(), rerun);
+  loadStreets(map.getCenter(), rerun);
+  if (me) loadStreets(me, rerun);
   let rows;
   try { rows = await searchRows(); } catch (e) {
     if (ask !== findAsk) return;
