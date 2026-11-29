@@ -1499,8 +1499,8 @@ document.getElementById('pb-x').onclick = () => {
   if (plan.stops.length > 1 && !confirm('Close without saving this route?')) return;
   endPlan();
 };
-document.getElementById('pb-undo').onclick = () => { plan.stops.pop(); plan.fromMe = false; replan(); };
-document.getElementById('pb-clear').onclick = () => { plan.stops = []; replan(); };
+document.getElementById('pb-undo').onclick = () => { plan.stops.pop(); if (!plan.stops.length) plan.fromMe = false; replan(); };
+document.getElementById('pb-clear').onclick = () => { plan.stops = []; plan.fromMe = false; replan(); };
 document.getElementById('pb-share').onclick = () => { if (plan.line.length > 1) shareGpx(pbInput.value.trim() || 'Route', plan.line, []); };
 document.getElementById('pb-save').onclick = () => {
   if (!trip.uid) { note("Saving routes isn't open to everyone yet. Share still works.", 6000); return; }
@@ -1513,8 +1513,8 @@ function drawStops() {
   stopLayer.clearLayers();
   plan.stops.forEach((ll, i) => {
     const m = L.marker(ll, { icon: stopIcon(i + 1), draggable: true, pane: 'tripPane', keyboard: false, title: 'Stop ' + (i + 1), autoPan: true });
-    m.on('dragend', () => { plan.stops[i] = m.getLatLng(); replan(); });
-    m.on('click', (e) => { L.DomEvent.stop(e); plan.stops.splice(i, 1); replan(); });
+    m.on('dragend', () => { plan.stops[i] = m.getLatLng(); if (i === 0) plan.fromMe = false; replan(); });
+    m.on('click', (e) => { L.DomEvent.stop(e); plan.stops.splice(i, 1); if (i === 0) plan.fromMe = false; replan(); });
     m.addTo(stopLayer);
   });
 }
@@ -1555,7 +1555,7 @@ map.on('click', (e) => {
   if (pinPick) { const ll = e.latlng.wrap(); pinPick = null; tapMode(plan.on); note(''); pinForm(null, ll); return; }
   if (!plan.on || nav) return;
   if (plan.stops.length >= MAX_STOPS) { note(`A route can have up to ${MAX_STOPS} stops.`, 4000); return; }
-  plan.stops.push(e.latlng.wrap()); plan.fromMe = false; replan();
+  plan.stops.push(e.latlng.wrap()); replan();
 });
 // Keep a saved line small enough to store: thin out points that don't change its shape
 function thin(line) {
@@ -1906,7 +1906,9 @@ const navGeo = {
     if (!all.length) return { seg: 0, along: 0, off: navGeo.dist(line[0], p) };
     const close = all.filter((c) => c.off <= min + 15 && c.along >= (prev || 0) - 30);
     const pool = close.length ? close : all.filter((c) => c.off <= min + 15);
-    return pool.reduce((a, b) => (b.along < a.along ? b : a));
+    // the earliest match picks which pass of the road you're on; then take the closest point on that pass
+    const first = pool.reduce((a, b) => (b.along < a.along ? b : a));
+    return pool.filter((c) => c.along - first.along < 150).reduce((a, b) => (b.off < a.off ? b : a));
   },
   // the next step whose turn is still ahead of `along`, and how far off it is (metres)
   next(steps, cum, along) {
@@ -2028,7 +2030,7 @@ function navMove() {
   // Starting off the road (a driveway, a field) is not leaving the route: measure from how far off you started,
   // until you reach the route
   const limit = nav.mode === 'drive' ? 60 : 40;
-  if (nav.base == null || s.off < limit) nav.base = s.off < limit ? 0 : s.off;
+  nav.base = s.off < limit ? 0 : nav.base == null ? s.off : Math.min(nav.base, s.off);
   if (s.off < limit) nav.wait = 15000;  // back on the route
   nav.off = s.off > nav.base + limit ? nav.off + 1 : 0;
   if (nav.off >= 2) { navReroute(); return; }
