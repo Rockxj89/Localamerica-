@@ -44,6 +44,15 @@
   #find button { flex: none; width: 38px; border: 0; background: none; color: var(--tan); display: grid; place-items: center; cursor: pointer; padding: 0; }
   #find button svg { width: 18px; height: 18px; }
   #find:focus-within { border-color: var(--tan); }
+  /* Results under the search box: towns and places by name, closest first */
+  #find-res { position: absolute; top: calc(48px + env(safe-area-inset-top)); right: 8px; z-index: 1200; width: min(340px, calc(100% - 16px)); max-height: 60vh; overflow-y: auto; background: rgba(17,17,17,.96); color: var(--tan); border: 1px solid rgba(245,230,200,.18); border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.5); padding: 4px 0; -webkit-overflow-scrolling: touch; }
+  #find-res[hidden] { display: none; }
+  #find-res button { display: flex; gap: 10px; align-items: center; width: 100%; border: 0; background: none; color: inherit; text-align: left; font: inherit; padding: 9px 14px; cursor: pointer; }
+  #find-res button:hover, #find-res button:focus-visible { background: rgba(245,230,200,.1); outline: none; }
+  #find-res .ic { flex: none; width: 22px; text-align: center; font-size: 17px; }
+  #find-res b { display: block; font-size: 15px; font-weight: 600; }
+  #find-res small { display: block; font-size: 12.5px; color: rgba(245,230,200,.72); }
+  #find-res .none { padding: 10px 14px; font-size: 14px; }
   .gopin { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #ef4444; border: 3px solid #111; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.55); box-sizing: border-box; display: grid; place-items: center; }
   .gopin::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
   #note { position: absolute; left: 50%; transform: translateX(-50%); top: calc(56px + env(safe-area-inset-top)); z-index: 1000; background: rgba(17,17,17,.88); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 15px; display: none; max-width: 88vw; text-align: center; }
@@ -192,8 +201,9 @@
 <header>
   <h1>Trails near you</h1>
   <a href="/">Back to Local America</a>
-  <form id="find" role="search" autocomplete="off"><input id="find-in" type="text" enterkeyhint="go" spellcheck="false" placeholder="Search" aria-label="Go to GPS coordinates"><button type="submit" aria-label="Go to these coordinates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button></form>
+  <form id="find" role="search" autocomplete="off"><input id="find-in" type="text" enterkeyhint="go" spellcheck="false" placeholder="Search a town, place or GPS" aria-label="Search a town, a place like Walmart, or GPS numbers" aria-controls="find-res"><button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button></form>
 </header>
+<div id="find-res" role="listbox" aria-label="Search results" hidden></div>
 <div id="note"></div>
 <div id="map"></div>
 <button class="fab" id="trip-btn" type="button" aria-label="Open trips" aria-expanded="false" aria-controls="trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.4" fill="currentColor"/><circle cx="18" cy="6" r="2.4" fill="currentColor"/><path d="M8 17c4-1 2-6 6-6s3-3 2.5-3.5"/></svg><span>Trips</span></button>
@@ -1301,13 +1311,18 @@ map.attributionControl.addAttribution('Camping: USDA Forest Service');
 // ---------- Places: river accesses, campgrounds, gas, food, stores, springs, waterfalls, caves, cemeteries, old towns, old mines ----------
 // Most places live in one file on our own site (trails-data/places-mo.bin), cut into 0.25 degree squares like the paths file.
 // Each row: [kind, name, lng, lat, extra]. MDC areas come from the MDC list (whole state) and old mines from USGS (by square).
-const PLACES_FILE = '/trails-data/places-mo.bin?v=3'; // change v when the file is rebuilt
+const PLACES_FILE = '/trails-data/places-mo.bin?v=4'; // change v when the file is rebuilt
 const PK = {
   mdc: { ic: '🛶', title: 'River accesses & conservation areas', sub: 'Boat ramps, river accesses and conservation areas from MDC.', z: 9 },
   camp: { ic: '⛺', title: 'Campgrounds', sub: 'Campgrounds and RV parks, public and private. OpenStreetMap and Overture.', z: 10, name: 'Campground' },
   gas: { ic: '⛽', title: 'Gas', sub: 'Gas stations and truck stops.', z: 12, name: 'Gas station', def: true },
   food: { ic: '🍴', title: 'Food', sub: 'Restaurants, fast food and cafes.', z: 12, name: 'Restaurant', def: true },
   store: { ic: '🛒', title: 'Stores', sub: 'Walmart, groceries, dollar stores, hardware, farm stores, auto parts, outdoor and bait shops.', z: 12, name: 'Store', def: true },
+  lodging: { ic: '🛏️', title: 'Motels & cabins', sub: 'Motels, hotels, cabins, lodges and bed & breakfasts.', z: 12, name: 'Place to stay', def: true },
+  health: { ic: '🏥', title: 'Hospitals & urgent care', sub: 'Hospitals, ERs and urgent care clinics.', z: 10, name: 'Hospital', def: true },
+  pharmacy: { ic: '💊', title: 'Pharmacies', sub: 'Drugstores and store pharmacies.', z: 12, name: 'Pharmacy' },
+  post: { ic: '📮', title: 'Post offices', sub: 'U.S. Post Office locations.', z: 12, name: 'Post office' },
+  bank: { ic: '🏧', title: 'Banks & ATMs', sub: 'Banks, credit unions and ATMs. Bitcoin machines left out.', z: 12, name: 'Bank' },
   spring: { ic: '💧', title: 'Springs', sub: 'Named and mapped springs. USGS and OpenStreetMap.', z: 11, name: 'Spring' },
   falls: { ic: '💦', title: 'Waterfalls', sub: 'Waterfalls and named falls. USGS and OpenStreetMap.', z: 11, name: 'Waterfall' },
   cave: { ic: '🦇', title: 'Caves', sub: 'Cave openings and show caves. Many are closed to protect bats.', z: 11, name: 'Cave' },
@@ -1320,6 +1335,11 @@ const PLACE_NOTE = {
   gas: 'Hours change. Call ahead in the backcountry, where stations are far apart.',
   food: 'Hours change. Check before you drive out.',
   store: 'Hours change. Call ahead before you drive out.',
+  lodging: 'Call ahead for rooms and prices.',
+  health: 'In an emergency, call 911. Not every place here has a 24-hour ER, so call ahead if you can.',
+  pharmacy: 'Hours change. Call ahead.',
+  post: 'Small-town post offices often keep short hours. Check before you go.',
+  bank: 'Hours change. ATMs inside a store close when the store does.',
   spring: "Don't drink spring water without treating it. Some springs are on private land.",
   falls: 'Many only run after rain. Some are on private land.',
   cave: 'Never go in a cave without permission and the right gear. Many caves are closed to protect bats (white-nose syndrome), and many are on private land.',
@@ -1358,10 +1378,12 @@ async function placeCell(i, j) {
   if (!t) return [];
   return gunzipJson(await placeRange(start + t[0], start + t[0] + t[1] - 1));
 }
+// For these kinds the second line names the type (Superstore, Motel, Urgent care, ATM) in place of the layer's name
+const PLACE_EXTRA_ONLY = new Set(['store', 'lodging', 'health', 'bank']);
 function placePop(k, name, extra) {
   const label = PK[k].name;
   return '<div class="pop"><h3>' + esc(name || label) + '</h3>'
-    + (name || extra ? '<div class="big">' + esc([name && !(k === 'store' && extra) ? label : '', extra || ''].filter(Boolean).join(' · ')) + '</div>' : '')
+    + (name || extra ? '<div class="big">' + esc([name && !(PLACE_EXTRA_ONLY.has(k) && extra) && name.toLowerCase() !== label.toLowerCase() ? label : '', extra || ''].filter(Boolean).join(' · ')) + '</div>' : '')
     + (PLACE_NOTE[k] ? '<div class="small">' + esc(PLACE_NOTE[k]) + '</div>' : '')
     + '<div class="small">' + (k === 'ghost' ? 'From USGS place names (GNIS).' : 'Map data © OpenStreetMap contributors, Overture Maps and USGS. Nobody has checked this one.') + '</div></div>';
 }
@@ -1394,7 +1416,7 @@ function drawPlaces() {
     const add = (key, ll, icon, pop) => { if (b.contains(ll)) cand.push({ key, ll: L.latLng(ll), icon, pop }); };
     if (k === 'mdc') (mdcAreas || []).forEach((a) => add('m' + a.p, a.p, placeIcons[a.k], () => mdcPop(a)));
     else if (k === 'mines') { for (const rows of mineRows.values()) rows.forEach((m) => add(m.id || 'p' + m.p, m.p, placeIcons.mines, () => minePop(m))); }
-    else { for (const rows of placeRows.values()) for (const r of rows) if (r[0] === k) add(r[2] + ',' + r[3] + (k === 'store' ? ',' + r[1] : ''), [r[3], r[2]], placeIcons[k], () => placePop(k, r[1], r[4])); }
+    else { for (const rows of placeRows.values()) for (const r of rows) if (r[0] === k) add(r[2] + ',' + r[3] + ',' + (r[1] || ''), [r[3], r[2]], placeIcons[k], () => placePop(k, r[1], r[4])); }
     const max = PK[k].def ? 150 : PLACE_MAX; // the on-by-default layers keep busy towns light on older phones
     if (cand.length > max) { cand.forEach((o) => { o.d = c.distanceTo(o.ll); }); cand.sort((x, y) => x.d - y.d); if (!placeQuiet.has(k)) busy.push(PK[k].title.toLowerCase()); }
     const want = new Map();
@@ -1441,8 +1463,9 @@ function loadPlaces() {
 function placeFail() { if (!placeFailNote) { placeFailNote = true; note("Couldn't load some places. Move the map to try again.", 5000); setTimeout(() => { placeFailNote = false; }, 20000); } }
 map.on('moveend', loadPlaces);
 const placeSec = section('places', 'Places', 'Zoom in to see them. Nobody checks these, so call ahead and ask before crossing private land.');
+const placeRow = {};
 for (const k of Object.keys(PK)) {
-  toggle(placeSec, 'place-' + k, PK[k].ic + ' ' + PK[k].title, PK[k].sub, (v, tapped) => {
+  placeRow[k] = toggle(placeSec, 'place-' + k, PK[k].ic + ' ' + PK[k].title, PK[k].sub, (v, tapped) => {
     placeOn[k] = v;
     if (tapped || !v) placeQuiet.delete(k); else placeQuiet.add(k);
     if (v) { placeLayers[k].addTo(map); loadPlaces(); } else { placeLayers[k].remove(); placeLayers[k].clearLayers(); placeMarks[k].clear(); }
@@ -1913,9 +1936,10 @@ function parseGPS(raw) {
 const goIcon = L.divIcon({ className: '', html: '<div class="gopin"></div>', iconSize: [30, 30], iconAnchor: [4, 30], popupAnchor: [11, -28] });
 let goMarker = null;
 const fmtGPS = (ll) => ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5);
-function goPop(ll) {
+function goPop(ll, name, sub) {
   return el('div', { class: 'pop' },
-    el('h3', { text: 'Your GPS spot' }),
+    el('h3', { text: name || 'Your GPS spot' }),
+    sub ? el('div', { class: 'big', text: sub }) : null,
     el('div', { class: 'note', text: fmtGPS(ll) }),
     me ? el('div', { text: miles(me.distanceTo(ll) / 1609.34) + ' from you (straight line)' }) : null,
     MISSOURI.contains(ll) ? null : el('div', { class: 'small', text: 'Outside Missouri, so some layers stop short of here.' }),
@@ -2121,14 +2145,129 @@ map.on('dragstart', () => { if (nav) { nav.free = true; nvCenter.hidden = false;
 const navRecenter = () => { if (nav) { nav.free = false; nvCenter.hidden = true; if (me) map.setView(me, Math.max(map.getZoom(), 15)); } };
 nvCenter.addEventListener('click', navRecenter);
 document.getElementById('me-btn').addEventListener('click', navRecenter);
-const findIn = document.getElementById('find-in');
+const findIn = document.getElementById('find-in'), findRes = document.getElementById('find-res');
+// ----- Search by name: towns, and the places in our own places file (stores, gas, food, motels and the rest) -----
+// The whole places file (under 1 MB) is read once, the first time someone types a name; nothing typed is sent anywhere.
+// Each word typed has to start a word of the name (or of its kind, so "gas" or "atm" finds the closest ones).
+const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’`.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
+  .replace(/\b(st|mt|ft)\b/g, (w) => ({ st: 'saint', mt: 'mount', ft: 'fort' }[w]));
+const TOWN_KIND = { T: 'Town', t: 'Community', p: 'Peak', v: 'Hollow', r: 'Ridge', g: 'Gap' };
+let searchP = null;
+function searchRows() {
+  return searchP || (searchP = (async () => {
+    const [names, all] = await Promise.all([placeNames(), (async () => {
+      if (!placesWhole) {
+        const r = await fetch(PLACES_FILE);
+        if (!r.ok) throw new Error(r.status);
+        placesWhole = new Uint8Array(await r.arrayBuffer());
+      }
+      const { idx, start } = await placesIndex();
+      const out = [];
+      for (const t of Object.values(idx.tiles)) out.push(...await gunzipJson(placesWhole.slice(start + t[0], start + t[0] + t[1])));
+      return out;
+    })()]);
+    if (!names.length) throw new Error('names');
+    const layerW = {};
+    const rows = [];
+    for (const n of names) if (n[1] && TOWN_KIND[n[0]]) rows.push({ k: n[0], name: n[1], ll: L.latLng(n[3], n[2]), sub: TOWN_KIND[n[0]], ic: n[0] === 'T' || n[0] === 't' ? '🏘️' : '⛰️', town: n[0] === 'T' ? 2 : n[0] === 't' ? 1 : 0 });
+    for (const r of all) {
+      if (!PK[r[0]]) continue;
+      const label = PK[r[0]].name, sub = PLACE_EXTRA_ONLY.has(r[0]) && r[4] ? r[4] : r[4] ? label + ' · ' + r[4] : label;
+      rows.push({ k: r[0], name: r[1] || label, ll: L.latLng(r[3], r[2]), sub, ic: PK[r[0]].ic, town: 0, row: r });
+    }
+    for (const o of rows) { o.full = fold(o.name); o.words = o.full.split(' '); o.kind = fold(o.sub).split(' '); o.layer = layerW[o.k] || (layerW[o.k] = PK[o.k] ? fold(PK[o.k].title).split(' ') : []); }
+    return rows;
+  })().catch((e) => { searchP = null; throw e; }));
+}
+// Best matches first, then closest to you (or to the middle of the map); towns count as a little closer than they are.
+function findNamed(rows, q) {
+  const qw = fold(q).split(' ').filter(Boolean), qf = qw.join(' ');
+  if (!qw.length) return [];
+  const from = me || map.getCenter(), hits = [];
+  for (const o of rows) {
+    let byName = true, byKind = true, byLayer = true;
+    for (const w of qw) {
+      const hit = (x) => x.startsWith(w);
+      if (!o.words.some(hit)) byName = false;
+      if (!o.kind.some(hit)) byKind = false;
+      if (!o.layer.some(hit)) byLayer = false;
+    }
+    if (!byName && !byKind && !byLayer) continue;
+    // -1: a town with exactly that name; 0: the name is what was typed, or starts with it as whole words ("walmart" finds "Walmart Supercenter"), or the
+    // kind is ("gas", "atm", "motel"); 1: the layer is ("motel" also finds cabins) or the name starts with it ("ava"
+    // finds Avalon); 2: any word of the name does
+    const rank = o.town && o.full === qf ? -1 : o.full === qf || o.full.startsWith(qf + ' ') || byKind ? 0 : byLayer || o.full.startsWith(qf) ? 1 : 2;
+    hits.push({ o, rank, d: from.distanceTo(o.ll) - o.town * 15000 });
+  }
+  hits.sort((a, b) => a.rank - b.rank || a.d - b.d);
+  const out = [];
+  for (const h of hits) {
+    if (out.length >= 8) break;
+    if (!out.some((o) => o.k === h.o.k && o.full === h.o.full && o.ll.distanceTo(h.o.ll) < 1500)) out.push(h.o);
+  }
+  return out;
+}
+let findShown = [];
+function showFound(list, q) {
+  findRes.replaceChildren();
+  findShown = list;
+  if (!list.length) findRes.append(el('div', { class: 'none', text: 'Nothing called "' + q + '" on the map. Try a town or a store name, or paste GPS like 36.98123, -91.97456.' }));
+  for (const o of list) {
+    const far = me ? ' · ' + miles(me.distanceTo(o.ll) / 1609.34) : '';
+    findRes.append(el('button', { type: 'button', role: 'option', on: { click: () => goFound(o) } },
+      el('span', { class: 'ic', text: o.ic }), el('span', {}, el('b', { text: o.name }), el('small', { text: o.sub + far }))));
+  }
+  findRes.hidden = false;
+}
+function goFound(o) {
+  hideFound();
+  findIn.blur();
+  setPanel(false);
+  if (goMarker) map.removeLayer(goMarker);
+  // A found place gets its own layer turned on so its pin and the ones near it show (towns and peaks just get the marker)
+  if (o.row && PK[o.k] && !placeOn[o.k]) placeRow[o.k].click();
+  goMarker = L.marker(o.ll, { icon: goIcon, zIndexOffset: 700, title: o.name }).bindPopup(() => goPop(o.ll, o.name, o.sub), { maxWidth: 260 }).addTo(map);
+  map.flyTo(o.ll, Math.max(map.getZoom(), o.row ? 16 : o.town ? 13 : 14), { duration: 1.2 });
+  map.once('moveend', () => { if (goMarker) goMarker.openPopup(); });
+}
+let findTimer = 0, findAsk = 0;
+const hideFound = () => { clearTimeout(findTimer); findAsk++; findRes.hidden = true; };
+async function findByName(q, fromTyping) {
+  const ask = ++findAsk;
+  let rows;
+  try { rows = await searchRows(); } catch (e) {
+    if (ask !== findAsk) return;
+    if (fromTyping) { findRes.replaceChildren(el('div', { class: 'none', text: "Couldn't load places. Check your signal." })); findRes.hidden = false; } else note("Couldn't load the place list. Check your signal and try again.", 5000);
+    return;
+  }
+  if (ask !== findAsk) return;
+  const list = findNamed(rows, q);
+  if (!fromTyping && list.length === 1) { goFound(list[0]); return; }
+  showFound(list, q);
+}
+// GPS numbers stay on the old path; anything with letters (and not a map link) is a name
+const looksLikeName = (v) => /[a-z]{2}/i.test(v) && !/https?:|goo\.gl|maps\.app/.test(v) && !parseGPS(v);
+findIn.addEventListener('input', () => {
+  clearTimeout(findTimer);
+  const v = findIn.value.trim();
+  if (v.length < 2 || !looksLikeName(v)) { hideFound(); findAsk++; return; }
+  findTimer = setTimeout(() => findByName(v, true), 220);
+});
+findIn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideFound(); findIn.blur(); } });
+findRes.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideFound(); findIn.focus(); } });
+map.on('click', hideFound);
+map.on('dragstart', hideFound);
+document.addEventListener('pointerdown', (e) => { if (!findRes.hidden && !e.target.closest('#find, #find-res')) hideFound(); });
 document.getElementById('find').addEventListener('submit', (e) => {
   e.preventDefault();
   const r = parseGPS(findIn.value);
   if (!r) {
-    note(/goo\.gl|maps\.app/i.test(findIn.value) ? "Short map links can't be read here. Open the link and copy the numbers." : "Couldn't read that. Paste it like 36.98123, -91.97456", 6000);
+    const v = findIn.value.trim();
+    if (looksLikeName(v)) { clearTimeout(findTimer); findByName(v, false); return; }
+    note(/goo\.gl|maps\.app/i.test(findIn.value) ? "Short map links can't be read here. Open the link and copy the numbers." : "Type a town or a place like Walmart, or paste GPS like 36.98123, -91.97456", 6000);
     return;
   }
+  hideFound();
   const ll = L.latLng(r.lat, r.lng);
   findIn.blur();
   setPanel(false);
