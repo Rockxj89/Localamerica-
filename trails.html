@@ -872,32 +872,45 @@ async function drawLabels() {
   const names = z >= 10 ? (await placeNames()).filter((n) => b.contains([n[3], n[2]])) : [];
   if (run !== labelRun) return;
   const items = [];
-  // Road numbers repeat along each road, about every 300 px on screen (Forest Service names every 450 px),
-  // only on the part of the road that's on screen (kept off the edges)
+  // Road numbers repeat along each road, about every 280 px on screen (Forest Service names every 420 px),
+  // only on the part of the road that's on screen (kept off the edges). The map is cut into squares of that
+  // size and each road gets one spot in every square it crosses, at the point nearest the square's middle, so
+  // the spacing stays even however the road's pieces come in.
   const inner = b.pad(-0.08), placed = new Map();
-  // A road comes in many short pieces, so the distance carries on from one piece to the next
-  // (short pieces would never reach the spacing on their own when zoomed out).
+  // Squares are fixed to the ground (not the screen), so the numbers stay put while you scroll.
+  const zNow = map.getZoom(), view = map.getPixelBounds();
   const along = (paths, gap, add) => {
-    let run = gap / 2;
+    const best = new Map();
+    const take = (x, y) => {
+      const gx = Math.floor(x / gap), gy = Math.floor(y / gap), k = gx + '_' + gy;
+      const d = (x - (gx + 0.5) * gap) ** 2 + (y - (gy + 0.5) * gap) ** 2;
+      const o = best.get(k);
+      if (!o || d < o.d) best.set(k, { x, y, d });
+    };
+    const off = (a, c) => (a.x < view.min.x && c.x < view.min.x) || (a.x > view.max.x && c.x > view.max.x)
+      || (a.y < view.min.y && c.y < view.min.y) || (a.y > view.max.y && c.y > view.max.y);
     paths.forEach((path) => {
       let prev = null;
       path.forEach((pt) => {
-        const ll = Array.isArray(pt) ? L.latLng(pt[0], pt[1]) : pt, q = map.latLngToContainerPoint(ll);
-        if (prev) {
-          let d = q.distanceTo(prev.q), t0 = 0;
-          while (run + (d - t0) >= gap) {
-            t0 += gap - run; run = 0;
-            const f = t0 / d, at = L.latLng(prev.ll.lat + (ll.lat - prev.ll.lat) * f, prev.ll.lng + (ll.lng - prev.ll.lng) * f);
-            if (inner.contains(at)) add(at);
-          }
-          run += d - t0;
-        }
-        prev = { ll, q };
+        const q = map.project(Array.isArray(pt) ? pt : [pt.lat, pt.lng], zNow);
+        if (prev && !off(prev, q)) {
+          const n = Math.min(50, Math.ceil(q.distanceTo(prev) / 40));
+          for (let i = 1; i <= n; i++) take(prev.x + (q.x - prev.x) * i / n, prev.y + (q.y - prev.y) * i / n);
+        } else if (!prev) take(q.x, q.y);
+        prev = q;
       });
     });
+    best.forEach(({ x, y }) => { const at = map.unproject([x, y], zNow); if (inner.contains(at)) add(at); });
   };
+  // the same route comes from several map squares; walk it once
+  const routes = new Map();
   mainLabels.forEach((m) => {
-    along(m.ll, 300, (ll) => items.push({ kind: 'shield' + (m.cls ? ' ' + m.cls : ''), name: m.text, ll, pri: 2.7 + m.rank / 10, gap: 220 }));
+    const k = m.text + '|' + m.cls;
+    if (!routes.has(k)) routes.set(k, { ...m, ll: [] });
+    routes.get(k).ll.push(...m.ll);
+  });
+  routes.forEach((m) => {
+    along(m.ll, 280, (ll) => items.push({ kind: 'shield' + (m.cls ? ' ' + m.cls : ''), name: m.text, ll, pri: 2.7 + m.rank / 10, gap: 190 }));
   });
   const LAND = { p: 'peak', v: 'valley', r: 'valley', g: 'valley' };
   names.forEach(([k, name, x, y]) => {
@@ -906,7 +919,7 @@ async function drawLabels() {
     else if (k === 'p' && z >= 12) items.push({ kind: 'peak', name, ll, pri: 2.5 });
     else if (LAND[k] && k !== 'p' && z >= 13) items.push({ kind: 'valley', name, ll, pri: 0 });
   });
-  if (z >= 13) roadLabels.forEach((r) => { if (r.text && b.intersects(r.bounds)) along(r.ll, 450, (ll) => items.push({ kind: 'road', name: r.text, ll, pri: 2, gap: 320 })); });
+  if (z >= 13) roadLabels.forEach((r) => { if (r.text && b.intersects(r.bounds)) along(r.ll, 420, (ll) => items.push({ kind: 'road', name: r.text, ll, pri: 2, gap: 300 })); });
   items.sort((x, y) => y.pri - x.pri);
   const taken = [], seen = new Set(), out = [];
   for (const it of items) {
