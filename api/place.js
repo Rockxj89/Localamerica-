@@ -28,6 +28,7 @@ const LOGO = '/Notes_261110_202947_da0.jpg';
 
 // Icons (same drawings as the app)
 const ICON_PATHS = {
+  map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   unlock: '<circle cx="12" cy="16" r="1"/><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
   car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
@@ -257,7 +258,10 @@ function placeBody(p, photos, sample, near) {
     <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${p.latitude}, ${p.longitude}</p>
-      <a data-act="maps" href="${esc(maps)}" target="_blank" rel="noopener" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</a>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <button type="button" data-act="trailmap" class="${btnSecondary}">${icon('map', 'ico-sm')} Open in trails map</button>
+        <a data-act="maps" href="${esc(maps)}" target="_blank" rel="noopener" class="${btnSecondary}">Open in Google Maps ${icon('external', 'ico-sm')}</a>
+      </div>
     </section>` : `
     <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <div class="flex items-center gap-3">

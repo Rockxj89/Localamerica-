@@ -1228,7 +1228,10 @@ function viewPlace(id) {
     <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
-      <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">Open in Maps ${icon('external', 'ico-sm')}</button>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <button type="button" data-act="trailmap" data-id="${l.id}" class="${btnSecondary}">${icon('map', 'ico-sm')} Open in trails map</button>
+        <button type="button" data-act="maps" data-id="${l.id}" class="${btnSecondary}">Open in Google Maps ${icon('external', 'ico-sm')}</button>
+      </div>
     </section>`}
 
     <a href="#/places" class="${btnTertiary}">${icon('back', 'ico-sm')} Back to all places</a>
@@ -1800,6 +1803,12 @@ document.addEventListener('click', async (e) => {
   if (act === 'dist') {
     // First tap: find the phone and show straight-line miles on every card
     if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
+    return;
+  }
+  if (act === 'trailmap') {
+    // Opens our own trails map on this spot. The spot rides in the # part, which never leaves the phone.
+    const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));
+    if (l && hasCoords(l)) location.href = `/trails.html#go=${l.latitude},${l.longitude}`;
     return;
   }
   if (act === 'maps') {
