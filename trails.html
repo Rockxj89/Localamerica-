@@ -674,7 +674,7 @@ function drawFs() {
     L.polyline(ll, { renderer, color: info.open ? '#f2b134' : '#a8a29e', weight: info.open ? 4.5 : 2.5, opacity: 1, dashArray: info.open ? null : '6 6', ...round })
       .bindPopup(() => fsPopup(a, info, ll, f.t === 2)).addTo(fsLayer);
     const p0 = ll[0] || [];
-    if (info.open && p0.length) roadLabels.push({ ll: p0[Math.floor(p0.length / 2)], text: fsLabel(a, f.t === 2) });
+    if (info.open && p0.length) roadLabels.push({ ll, bounds: f.bounds || (f.bounds = L.latLngBounds(ll.flat())), text: fsLabel(a, f.t === 2) });
   });
   drawLabels();
 }
@@ -872,15 +872,49 @@ async function drawLabels() {
   const names = z >= 10 ? (await placeNames()).filter((n) => b.contains([n[3], n[2]])) : [];
   if (run !== labelRun) return;
   const items = [];
-  // highway shields: one per route, halfway along the part that is on screen (kept off the edges)
-  const inner = b.pad(-0.1);
+  // Road numbers repeat along each road, about every 280 px on screen (Forest Service names every 420 px),
+  // only on the part of the road that's on screen (kept off the edges). The map is cut into squares of that
+  // size and each road gets one spot in every square it crosses, at the point nearest the square's middle, so
+  // the spacing stays even however the road's pieces come in.
+  const inner = b.pad(-0.08), placed = new Map();
+  // Squares are fixed to the ground (not the screen), so the numbers stay put while you scroll.
+  const zNow = map.getZoom(), view = map.getPixelBounds();
+  const S = 256 * Math.pow(2, zNow);
+  const along = (paths, gap, add) => {
+    const best = new Map();
+    const take = (x, y) => {
+      const gx = Math.floor(x / gap), gy = Math.floor(y / gap), k = gx + '_' + gy;
+      const d = (x - (gx + 0.5) * gap) ** 2 + (y - (gy + 0.5) * gap) ** 2;
+      const o = best.get(k);
+      if (!o || d < o.d) best.set(k, { x, y, d });
+    };
+    // look one square past the screen edge, so a number doesn't jump as its square slides into view
+    const x0 = view.min.x - gap, x1 = view.max.x + gap, y0 = view.min.y - gap, y1 = view.max.y + gap;
+    const off = (a, c) => (a.x < x0 && c.x < x0) || (a.x > x1 && c.x > x1) || (a.y < y0 && c.y < y0) || (a.y > y1 && c.y > y1);
+    paths.forEach((path) => {
+      let prev = null;
+      path.forEach((pt) => {
+        // same math as map.project for web maps, without making an object per point (much faster zoomed out)
+        const lat = Array.isArray(pt) ? pt[0] : pt.lat, lng = Array.isArray(pt) ? pt[1] : pt.lng;
+        const q = { x: S * (lng + 180) / 360, y: S * (0.5 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / (2 * Math.PI)) };
+        if (prev && !off(prev, q)) {
+          const n = Math.min(50, Math.ceil(Math.hypot(q.x - prev.x, q.y - prev.y) / 40));
+          for (let i = 1; i <= n; i++) take(prev.x + (q.x - prev.x) * i / n, prev.y + (q.y - prev.y) * i / n);
+        } else if (!prev) take(q.x, q.y);
+        prev = q;
+      });
+    });
+    best.forEach(({ x, y }) => { const at = map.unproject([x, y], zNow); if (inner.contains(at)) add(at); });
+  };
+  // the same route comes from several map squares; walk it once
+  const routes = new Map();
   mainLabels.forEach((m) => {
-    const on = [];
-    m.ll.forEach((path) => path.forEach((pt, i) => {
-      if (i) { const half = [(pt[0] + path[i - 1][0]) / 2, (pt[1] + path[i - 1][1]) / 2]; if (inner.contains(half)) on.push(half); }
-      if (inner.contains(pt)) on.push(pt);
-    }));
-    if (on.length) items.push({ kind: 'shield' + (m.cls ? ' ' + m.cls : ''), name: m.text, ll: L.latLng(on[Math.floor(on.length / 2)]), pri: 2.7 + m.rank / 10 + on.length / 1e6 });
+    const k = m.text + '|' + m.cls;
+    if (!routes.has(k)) routes.set(k, { ...m, ll: [] });
+    routes.get(k).ll.push(...m.ll);
+  });
+  routes.forEach((m) => {
+    along(m.ll, 280, (ll) => items.push({ kind: 'shield' + (m.cls ? ' ' + m.cls : ''), name: m.text, ll, pri: 2.7 + m.rank / 10, gap: 190 }));
   });
   const LAND = { p: 'peak', v: 'valley', r: 'valley', g: 'valley' };
   names.forEach(([k, name, x, y]) => {
@@ -889,17 +923,23 @@ async function drawLabels() {
     else if (k === 'p' && z >= 12) items.push({ kind: 'peak', name, ll, pri: 2.5 });
     else if (LAND[k] && k !== 'p' && z >= 13) items.push({ kind: 'valley', name, ll, pri: 0 });
   });
-  if (z >= 13) roadLabels.forEach((r) => { if (b.contains(r.ll) && r.text) items.push({ kind: 'road', name: r.text, ll: r.ll, pri: 2 }); });
+  if (z >= 13) roadLabels.forEach((r) => { if (r.text && b.intersects(r.bounds)) along(r.ll, 420, (ll) => items.push({ kind: 'road', name: r.text, ll, pri: 2, gap: 300 })); });
   items.sort((x, y) => y.pri - x.pri);
+  // one copy of every route first, then the repeats, so repeats never crowd out other names
+  const got = new Set(), firsts = [], rest = [];
+  items.forEach((it) => { const k = it.kind + it.name; (it.gap && got.has(k) ? rest : firsts).push(it); got.add(k); });
   const taken = [], seen = new Set(), out = [];
-  for (const it of items) {
-    const k = it.kind + it.name; if (seen.has(k)) continue;
+  for (const it of firsts.concat(rest)) {
+    const k = it.kind + it.name;
     const p = map.latLngToContainerPoint(it.ll);
+    // a name shows once; a road number or road name again only far enough from its last copy
+    if (it.gap ? (placed.get(k) || []).some((o) => o.distanceTo(p) < it.gap) : seen.has(k)) continue;
     const w = it.name.length * (it.kind === 'town' ? 8.5 : 7.5) + 16, h = it.kind === 'peak' ? 44 : it.kind.startsWith('shield') ? 24 : 22;
     const box = [p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2];
     if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
     taken.push(box); seen.add(k); out.push(it);
-    if (out.length >= 45) break;
+    if (it.gap) { if (!placed.has(k)) placed.set(k, []); placed.get(k).push(p); }
+    if (out.length >= 70) break;
   }
   labelLayer.clearLayers();
   out.forEach((it) => {
