@@ -1,33 +1,44 @@
-import requests, json, os
+import requests, json, os, gzip, time
 os.makedirs('out', exist_ok=True)
-log = open('out/discover.txt', 'w')
+log = open('out/log.txt', 'w')
 def p(*a):
-    s = ' '.join(str(x) for x in a); print(s); log.write(s + '\n'); log.flush()
-def get(u, **kw):
-    try:
-        r = requests.get(u, timeout=60, **kw); return r
-    except Exception as e:
-        p('ERR', u, e); return None
-for u in ['https://apps.fs.usda.gov/arcx/rest/services/EDW?f=json',
-          'https://apps.fs.usda.gov/arcgis/rest/services/EDW?f=json']:
-    r = get(u)
-    if r is not None:
-        p(u, r.status_code)
+    s = ' '.join(str(x) for x in a); print(s, flush=True); log.write(s + '\n'); log.flush()
+S = requests.Session()
+def getj(u, params=None, tries=5):
+    for t in range(tries):
         try:
-            j = r.json(); p([s['name'] for s in j.get('services', []) if 'wner' in s['name'] or 'Bound' in s['name'] or 'Surface' in s['name']])
-        except Exception as e: p('nojson', r.text[:200])
-for name in ['EDW_BasicOwnership_01','EDW_BasicOwnership_02','EDW_SurfaceOwnership_01','EDW_ForestSystemBoundaries_01','EDW_AdministrativeForest_01']:
-    for base in ['https://apps.fs.usda.gov/arcx/rest/services/EDW/']:
-        r = get(base + name + '/MapServer?f=json')
-        if r is not None and r.ok:
-            try:
-                j = r.json(); p(name, 'layers', [(l['id'], l['name']) for l in j.get('layers', [])], j.get('maxRecordCount'), j.get('error'))
-            except Exception: p(name, 'bad')
-# PAD-US
-for u in ['https://www.arcgis.com/sharing/rest/search?q=PADUS4_1%20Fee%20owner:USGS_PADUS&f=json&num=20',
-          'https://www.arcgis.com/sharing/rest/search?q=title:PAD-US%204.1&f=json&num=20']:
-    r = get(u)
-    if r is not None:
-        try:
-            for it in r.json().get('results', []): p('ITEM', it.get('title'), it.get('type'), it.get('owner'), it.get('url'))
-        except Exception: p('bad', u)
+            r = S.get(u, params=params, timeout=180)
+            if r.ok: return r.json()
+            p('HTTP', r.status_code, u)
+        except Exception as e: p('ERR', e)
+        time.sleep(5 * (t + 1))
+    raise SystemExit('failed ' + u)
+BBOX = '-95.8,35.95,-89.05,40.65'  # Missouri
+def layer(url, where, name, page=None):
+    info = getj(url, {'f': 'json'})
+    p(name, 'fields', [(f['name'], f.get('alias')) for f in info.get('fields', [])])
+    p(name, 'maxRecordCount', info.get('maxRecordCount'), 'geomType', info.get('geometryType'))
+    ids = getj(url + '/query', {'where': where, 'geometry': BBOX, 'geometryType': 'esriGeometryEnvelope', 'inSR': 4326,
+              'spatialRel': 'esriSpatialRelIntersects', 'returnIdsOnly': 'true', 'f': 'json'})
+    oid = ids.get('objectIdFieldName'); ids = sorted(ids.get('objectIds') or [])
+    p(name, 'count', len(ids))
+    feats = []
+    step = page or 50
+    for i in range(0, len(ids), step):
+        chunk = ids[i:i + step]
+        j = getj(url + '/query', {'objectIds': ','.join(map(str, chunk)), 'outFields': '*', 'returnGeometry': 'true',
+                 'outSR': 4326, 'geometryPrecision': 6, 'f': 'geojson'})
+        feats += j.get('features', [])
+        if i % (step * 20) == 0: p(name, i, len(feats))
+    with gzip.open(f'out/{name}.geojson.gz', 'wt') as f:
+        json.dump({'type': 'FeatureCollection', 'features': feats}, f)
+    p(name, 'saved', len(feats), os.path.getsize(f'out/{name}.geojson.gz'))
+# Forest Service land ownership (exact)
+layer('https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_BasicOwnership_02/MapServer/0', '1=1', 'fs-own', 25)
+# The forest's outer administrative boundary, for naming
+layer('https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_ForestSystemBoundaries_01/MapServer/1', '1=1', 'fs-admin', 5)
+# PAD-US fee land (who owns/manages each piece), Missouri
+info = getj('https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/Fee_Managers_PADUS/FeatureServer', {'f': 'json'})
+p('padus layers', [(l['id'], l['name']) for l in info.get('layers', [])])
+lid = info['layers'][0]['id']
+layer(f'https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/Fee_Managers_PADUS/FeatureServer/{lid}', "State_Nm='MO'", 'padus-fee', 100)

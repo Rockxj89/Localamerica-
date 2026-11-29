@@ -2,17 +2,17 @@ name: Land data (temporary, never merged)
 on:
   push:
     branches: [tmp-landdata-nov29]
+    paths: [tools/landdata.py, .github/workflows/landdata.yml]
 permissions:
-  contents: read
+  contents: write
 jobs:
   get:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: pip install requests
       - run: python3 tools/landdata.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: land
-          path: out/
+      - run: |
+          git config user.name land-bot; git config user.email land-bot@users.noreply.github.com
+          git add out && git commit -m "land data output" && git push
