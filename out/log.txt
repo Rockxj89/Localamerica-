@@ -1,0 +1,17 @@
+fs-own fields [('ownerclassification', 'Owner Classification'), ('shape', 'SHAPE'), ('region', 'REGION'), ('forestname', 'FORESTNAME'), ('objectid', 'OBJECTID'), ('st_area(shape)', 'st_area(shape)'), ('st_perimeter(shape)', 'st_perimeter(shape)')]
+fs-own maxRecordCount 2000 geomType esriGeometryPolygon
+fs-own count 8
+fs-own 0 8
+fs-own saved 8 1927899
+fs-admin fields [('shape', 'SHAPE'), ('objectid', 'OBJECTID'), ('adminforestid', 'ADMINFORESTID'), ('region', 'REGION'), ('forestnumber', 'FORESTNUMBER'), ('forestorgcode', 'FORESTORGCODE'), ('forestname', 'FORESTNAME'), ('gis_acres', 'GIS_ACRES'), ('st_area(shape)', 'st_area(shape)'), ('st_perimeter(shape)', 'st_perimeter(shape)')]
+fs-admin maxRecordCount 2000 geomType esriGeometryPolygon
+fs-admin count 3
+fs-admin 0 3
+fs-admin saved 3 131289
+padus layers [(0, 'PADUS4_1FeeManagers')]
+padus-fee fields [('OBJECTID', 'OBJECTID'), ('FeatClass', 'Feature Class'), ('Category', 'Category of protection mechanism'), ('Own_Type', 'Owner Type'), ('Own_Name', 'Owner Name'), ('Loc_Own', 'Local Owner'), ('Mang_Type', 'Manager Type'), ('Mang_Name', 'Manager Name'), ('Loc_Mang', 'Local Manager'), ('Des_Tp', 'Designation Type '), ('Loc_Ds', 'Local Designation '), ('Unit_Nm', 'Unit Name '), ('Loc_Nm', 'Local Name'), ('State_Nm', 'State Name'), ('Agg_Src', 'Aggregator Source'), ('GIS_Src', 'GIS Source'), ('Src_Date', 'GIS Source Date '), ('GIS_Acres', 'GIS Acres'), ('Source_PAID', 'Source Protected Area ID'), ('WDPA_Cd', 'WDPA Site Code'), ('Pub_Access', 'Public Access'), ('Access_Src', 'Public Access Source'), ('Access_Dt', 'Public Access Date'), ('GAP_Sts', 'GAP Status Code'), ('GAPCdSrc', 'GAP Status Code Source'), ('GAPCdDt', 'GAP Status Code Date'), ('IUCN_Cat', 'IUCN Category'), ('IUCNCtSrc', 'IUCN Category Source'), ('IUCNCtDt', 'IUCN Category Date '), ('Date_Est', 'Date of Establishment'), ('Comments', 'Comments and additional information'), ('EsmtHldr', 'Easement Holder'), ('EHoldTyp', 'Easement Holder Type'), ('WebServiceMangName', 'Web Service Manager Name'), ('TranspPct', 'Transparency Percentage'), ('Shape__Area', 'Shape__Area'), ('Shape__Length', 'Shape__Length')]
+padus-fee maxRecordCount 2000 geomType esriGeometryPolygon
+padus-fee count 3921
+padus-fee 0 100
+padus-fee 2000 2100
+padus-fee saved 3921 2851913
