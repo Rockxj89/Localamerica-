@@ -1534,7 +1534,7 @@ function loadCamping() {
         + '<div class="big">' + (c.k === 'dispersed' ? 'Dispersed camping' : 'Campground') + '</div>'
         + (c.closed ? '<div class="closed">Listed as closed</div>' : '')
         + '<div class="small">Mark Twain National Forest: camping is limited to 14 days in any 30 (Forest Order 09-05-20-01). Follow posted signs.</div>'
-        + (c.u ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(c.u) + '">Forest Service page</a>' : '') + '</div>';
+        + (c.u && /^https:\/\//.test(c.u) ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(c.u) + '">Forest Service page</a>' : '') + '</div>';
       return pt(c.p, { g: 'camp', i: keep('camp', () => html), ic: 'camp-' + (c.closed ? 'x-' : '') + (c.k === 'dispersed' ? 'dc' : 'cg') });
     }));
     if (!(d.spots || []).length) note('No forest camping spots came back. Try again later.', 4000);
@@ -1624,7 +1624,7 @@ function placePop(k, name, extra) {
 }
 function mdcPop(a) {
   return '<div class="pop"><h3>' + esc(a.n) + '</h3>'
-    + '<div class="big">' + (a.k === 'access' ? 'River or lake access' : 'Conservation area') + (a.ac ? ' · ' + a.ac.toLocaleString() + ' acres' : '') + '</div>'
+    + '<div class="big">' + (a.k === 'access' ? 'River or lake access' : 'Conservation area') + (a.ac ? ' · ' + esc(Number(a.ac).toLocaleString()) + ' acres' : '') + '</div>'
     + (a.c ? '<div class="small">' + esc(a.c) + ' County</div>' : '')
     + '<div class="small">Missouri Department of Conservation. Check the area rules, hours and hunting seasons before you go.</div>'
     + (a.u && /^https:\/\/mdc\.mo\.gov\/conservation-area\/a\d{1,6}$/.test(a.u) ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(a.u) + '">MDC area page</a>' : '') + '</div>';
