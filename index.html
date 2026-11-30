@@ -859,7 +859,7 @@ function excerpt(text, len = 116) {
   return v.length > len ? v.slice(0, len).trim() + '…' : v;
 }
 
-// The Distance button on every card: straight-line miles only (not driving miles)
+// The Distance button on every card: road miles
 function distanceUi(l) {
   const id = l.id, asked = String(state.cardAsk) === String(id);
   const d = state.distances ? state.distances[id] : null;
@@ -870,7 +870,7 @@ function distanceUi(l) {
     return { label: 'Distance', hint: '' };
   }
   if (d == null) return { label: 'Unavailable', hint: '' };
-  return { label: `About ${fmtMi(d)} away`, hint: '(straight line)' };
+  return { label: `About ${fmtMi(d)} away`, hint: '(by road)' };
 }
 
 const btnTile = `${btnBase.replace('whitespace-nowrap', '').replace('text-base ', '')} h-11 gap-1.5 px-3.5 text-sm bg-actionblue text-white shadow-btn hover:bg-actionbluehover`;
@@ -1130,7 +1130,7 @@ function viewList(cat) {
   const shown = items.slice(0, state.shown);
   const scope = [nearOn ? `Within ${CFG.NEAR_MILES}-mile radius` : '', label].filter(Boolean).join(' · ');
   const nearMsg = ready
-    ? (nearOn ? `Showing the closest ${CFG.NEAR_PAGE_SIZE} ${label.toLowerCase()} within a ${CFG.NEAR_MILES}-mile straight-line radius. Local America doesn’t store your location.`
+    ? (nearOn ? `Showing the closest ${CFG.NEAR_PAGE_SIZE} ${label.toLowerCase()} within a ${CFG.NEAR_MILES}-mile road radius. Local America doesn’t store your location.`
               : `Show the closest ${CFG.NEAR_PAGE_SIZE} ${label.toLowerCase()} to you. Local America doesn’t store your location.`)
     : locMessage(`Show the closest ${CFG.NEAR_PAGE_SIZE} ${label.toLowerCase()} to you. Local America doesn’t store your location.`);
   const loading = state.locStatus === 'loading';
@@ -1839,7 +1839,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'vv-next') return vvGo(1);
   if (act === 'more') { state.shown += CFG.PAGE_SIZE; return render(); }
   if (act === 'dist') {
-    // First tap: find the phone and show straight-line miles on every card
+    // First tap: find the phone and show road miles on every card
     if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
     return;
   }
