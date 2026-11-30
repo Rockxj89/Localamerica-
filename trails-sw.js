@@ -7,6 +7,7 @@ const MAX_TILES = 2500; // about 100 MB of squares at most; the oldest go first
 const HOSTS = [
   'basemap.nationalmap.gov',        // satellite and plain map squares (USGS)
   'carto.nationalmap.gov',          // topo lines (USGS)
+  'stateimagery.msdis.missouri.edu', // sharp Missouri winter close-up photo (state of Missouri, MSDIS)
   's3.amazonaws.com'                // elevation squares for hill shading (Terrain Tiles on AWS), path checked below
 ];
 
