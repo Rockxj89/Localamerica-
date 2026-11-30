@@ -689,12 +689,27 @@ const plainCenter = document.getElementById('plain-center');
 function stopFollow() { followOn = false; if (!nav && me) plainCenter.hidden = false; }
 function recenterPlain() { followOn = true; plainCenter.hidden = true; if (me) setView(me, Math.max(getZ(), 14), true); }
 plainCenter.addEventListener('click', recenterPlain);
+// The blue dot glides from its last spot to each new GPS fix (about a second), instead of jumping.
+// While following, the map is moved to the dot on every frame so both move together.
+let dotNow = null, dotAnim = 0;
+function moveDot(target) {
+  if (!dotNow) { dotNow = { lng: target[0], lat: target[1] }; meMarker.setLngLat(target); return; }
+  cancelAnimationFrame(dotAnim);
+  const from = dotNow, t0 = performance.now(), dur = 1000;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    dotNow = { lng: from.lng + (target[0] - from.lng) * k, lat: from.lat + (target[1] - from.lat) * k };
+    meMarker.setLngLat([dotNow.lng, dotNow.lat]);
+    if (followOn && !nav) map.jumpTo({ center: [dotNow.lng, dotNow.lat] });
+    if (k < 1) dotAnim = requestAnimationFrame(step);
+  };
+  dotAnim = requestAnimationFrame(step);
+}
 function showMe(ll) {
   me = L.latLng(ll);
-  if (!meMarker) meMarker = domMarker(me, '<div class="me-dot"></div>', 'mk-me').addTo(map);
-  else meMarker.setLngLat(lngLat(me));
+  if (!meMarker) { meMarker = domMarker(me, '<div class="me-dot"></div>', 'mk-me').addTo(map); dotNow = { lng: me.lng, lat: me.lat }; }
+  else moveDot(lngLat(me));
   if (typeof navMove === 'function') navMove();
-  if (followOn && !nav) map.easeTo({ center: lngLat(me), duration: 600 });
 }
 function startLocation(centerOnIt) {
   if (!navigator.geolocation) { fallback("This phone isn't sharing its location, so here's Willow Springs."); return; }
