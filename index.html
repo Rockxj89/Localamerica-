@@ -267,6 +267,9 @@ const CFG = {
   SUPABASE_URL: 'https://ycdlxdijrlfsxvxksyrq.supabase.co',
   SUPABASE_KEY: 'sb_publishable_2ExdXbNtW9HpuOGAq1Oa7g_gPdONH_s',
   CHECKOUT_URL: 'https://ycdlxdijrlfsxvxksyrq.supabase.co/functions/v1/checkout',
+  ROAD_URL: 'https://ycdlxdijrlfsxvxksyrq.supabase.co/functions/v1/road-miles',
+  ROUTER_URL: 'https://route.localamerica.us/sources_to_targets',
+  ROAD_CANDIDATE_MILES: 80,
   UNLOCK_PRICE: '$4.99',
   PHOTO_BUCKET: 'poi-photos',
   // The original Local America logo, stored in this repo (no longer loaded from the Glide app).
@@ -741,6 +744,24 @@ async function loadData() {
   state.ready = true;
 }
 
+// Road miles from the route server for a list of { id, lat, lng } places (20 per request)
+async function roadMiles(from, targets) {
+  const out = {};
+  for (let i = 0; i < targets.length; i += 20) {
+    const chunk = targets.slice(i, i + 20);
+    const res = await fetch(CFG.ROUTER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sources: [{ lat: from.lat, lon: from.lng }],
+        targets: chunk.map((t) => ({ lat: t.lat, lon: t.lng })), costing: 'auto', units: 'miles' }) });
+    if (!res.ok) throw new Error('route');
+    const j = await res.json();
+    ((j.sources_to_targets || [])[0] || []).forEach((r) => {
+      const t = chunk[r && r.to_index];
+      if (t && r.distance != null) out[t.id] = r.distance;
+    });
+  }
+  return out;
+}
+
 // Straight-line miles between two GPS points (haversine), exact to a few feet
 function milesBetween(lat1, lng1, lat2, lng2) {
   const rad = Math.PI / 180;
@@ -776,16 +797,20 @@ async function findMe() {
   }
   logEvent('near_me_location_ready');
   try {
-    // Straight-line miles. Places whose GPS the phone already has (free places, and paid places after
-    // unlock) are measured right here, exactly. Locked paid places keep the database's rounded miles to
-    // their hidden point, so the real spot stays hidden. No map service is used.
-    const { data, error } = await sb.rpc('poi_distances', { user_lat: c.latitude, user_lng: c.longitude });
-    if (error) throw error;
+    // Road miles from our own route server. Free places and unlocked paid places are measured here from
+    // their GPS (the phone has it). Locked paid places are measured on the server, from their hidden point.
+    const cands = state.locs.filter((l) => hasCoords(l) &&
+      milesBetween(c.latitude, c.longitude, Number(l.latitude), Number(l.longitude)) <= CFG.ROAD_CANDIDATE_MILES)
+      .map((l) => ({ id: l.id, lat: Number(l.latitude), lng: Number(l.longitude) }));
+    const [mine, locked] = await Promise.all([
+      roadMiles({ lat: c.latitude, lng: c.longitude }, cands),
+      fetch(CFG.ROAD_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lat: c.latitude, lng: c.longitude }) })
+        .then((r) => { if (!r.ok) throw new Error('road'); return r.json(); }),
+    ]);
     state.distances = {};
-    (data || []).forEach((r) => { state.distances[r.id] = r.miles; });
-    state.locs.forEach((l) => {
-      if (hasCoords(l)) state.distances[l.id] = milesBetween(c.latitude, c.longitude, Number(l.latitude), Number(l.longitude));
-    });
+    Object.entries(mine).forEach(([id, m]) => { state.distances[id] = m; });
+    Object.entries(locked.miles || {}).forEach(([id, m]) => { if (state.distances[id] == null) state.distances[id] = m; });
     state.locStatus = 'ready';
     // How many places this person actually sees nearby (0 = they wanted something we don't have close by)
     const pool = state.locs.filter((l) => (!category || l.category === category) && state.distances[l.id] != null &&
