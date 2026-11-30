@@ -291,6 +291,7 @@ const lineLL = (path) => path.map(xy);
 // ---------- The map ----------
 const HI_DPI = (window.devicePixelRatio || 1) >= 1.5;
 const EMPTY = () => ({ type: 'FeatureCollection', features: [] });
+const MSDIS = 'https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer/exportImage?f=image&format=jpgpng&bandIds=0,1,2&bboxSR=3857&imageSR=3857&size=512,512';
 const CONTOURS = 'https://carto.nationalmap.gov/arcgis/rest/services/contours/MapServer/export?f=image&format=png32&transparent=true&bboxSR=3857&imageSR=3857&size=512,512';
 const OLD_TOPO = 'https://historical1.arcgis.com/arcgis/rest/services/USA_Historical_Topo_Maps/ImageServer/exportImage?f=image&format=jpg&bboxSR=3857&imageSR=3857&size=512,512&mosaicRule='
   + encodeURIComponent('{"mosaicMethod":"esriMosaicAttribute","sortField":"DateCurrent","sortValue":"1800","ascending":true,"where":"Map_Scale<=62500"}');
@@ -315,6 +316,13 @@ const BG_SAT = '#2a3324', BG_TOPO = '#e7e3d8';
 // Satellite photo color-corrected (Nov 29): the government photo comes out neon yellow-green, so it's pulled back
 // toward natural olive greens and browns (less color, a touch more contrast, hue nudged off yellow), more like onX
 const SAT_PAINT = { 'raster-saturation': -0.4, 'raster-contrast': 0.18, 'raster-hue-rotate': -8 };
+// Close up the summer photo gets a little more muted and darker (zoom 14 to 16), so it meets the winter photo halfway
+const SAT_CLOSE = { 'raster-saturation': ['interpolate', ['linear'], ['zoom'], 14, -0.4, 16, -0.6], 'raster-contrast': 0.18, 'raster-hue-rotate': -8,
+  'raster-brightness-max': ['interpolate', ['linear'], ['zoom'], 14, 1, 16, 0.92] };
+// Winter close-up photo (Nov 29, back by the owner's ask): fades in slowly from zoom 15 to 16.5 instead of
+// flipping at 16. Its gray-brown is warmed and given a little color, and the shadows lifted, so the change is gentle.
+const SHARP_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1], 'raster-saturation': 0.12, 'raster-contrast': 0.1,
+  'raster-hue-rotate': 6, 'raster-brightness-min': 0.03, 'raster-brightness-max': 0.95 };
 // Dark road edges fade in from zoom 14 (full by 16), so roads don't bury the picture zoomed out
 const CASE_OP = ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.5];
 const LBL = { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,.75)', 'text-halo-width': 1.4, 'text-halo-blur': 0.6 };
@@ -330,7 +338,10 @@ const style = {
     sat: { type: 'raster', tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 },
     // Same photo from far out (few, quick squares), drawn underneath so a blurry picture shows while the sharp one loads.
     satlow: { type: 'raster', tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 11 },
-    // (Nov 29: Missouri's winter leaves-off close-up photo removed: it flipped the map from green to brown at zoom 16)
+    // Close up, the satellite squares above run out of detail (about 2.4 m per pixel). From zoom 15 Missouri's own
+    // statewide aerial photo (6 inch, about 0.15 m per pixel, flown with the leaves off in 2023 and 2024 by the state,
+    // served free by MSDIS) fades in on top, so trails show under the trees. Outside Missouri it's see-through.
+    sharp: { type: 'raster', tiles: [MSDIS + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 15, maxzoom: 19 },
     oldtopo: { type: 'raster', tiles: [OLD_TOPO + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 9, maxzoom: 17 },
     // Hill shading drawn by the map itself from elevation squares (Terrain Tiles on AWS: USGS 3DEP and others)
     dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
@@ -371,7 +382,8 @@ const style = {
     raster('topo', 'topo', { 'raster-saturation': -0.65, 'raster-contrast': -0.1, 'raster-brightness-min': 0.04 }, { layout: NONE }),
     // Satellite photo, color-corrected (see SAT_PAINT)
     raster('satlow', 'satlow', Object.assign({ 'raster-fade-duration': 0 }, SAT_PAINT)),
-    raster('sat', 'sat', SAT_PAINT),
+    raster('sat', 'sat', SAT_CLOSE),
+    raster('sharp', 'sharp', SHARP_PAINT, { minzoom: 15 }),
     raster('oldtopo', 'oldtopo', {}, { minzoom: 9, layout: NONE }),
     { id: 'shade', type: 'hillshade', source: 'dem', layout: NONE, paint: { 'hillshade-exaggeration': 0.5, 'hillshade-shadow-color': '#000', 'hillshade-highlight-color': 'rgba(255,255,255,.3)', 'hillshade-accent-color': '#000' } },
     raster('contour-a', 'contour-a', { 'raster-opacity': 0.8, 'raster-saturation': 0.15 }, { minzoom: 11, maxzoom: 15, layout: NONE }),
@@ -443,8 +455,14 @@ const style = {
 // A browser that can't draw the new map (no WebGL, very rare on phones) gets the older copy of this page
 const canDraw = (() => { try { const c = document.createElement('canvas'); return !!(window.maplibregl && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } })();
 if (!canDraw) { location.replace('/trails-classic.html' + location.search + location.hash); return; }
+// Where the map opens (Nov 29): the last spot this phone looked at, kept only on this phone. A first visit opens on all
+// of Missouri. Either way it moves to the person's own spot as soon as their location comes in.
+const VIEW_KEY = 'la-trails-view';
+const startView = (() => { try { const v = JSON.parse(localStorage.getItem(VIEW_KEY));
+  if (v && [v.lat, v.lng, v.z].every(Number.isFinite) && MISSOURI.contains(L.latLng(v.lat, v.lng))) return { center: [v.lng, v.lat], zoom: Math.min(Math.max(v.z, 6), 17) };
+} catch (e) { /* none kept */ } return { center: [-92.45, 38.35], zoom: 6.2 }; })();
 const map = new maplibregl.Map({
-  container: 'map', style, center: [WILLOW_SPRINGS[1], WILLOW_SPRINGS[0]], zoom: 12, maxZoom: 19, maxPitch: 60,
+  container: 'map', style, center: startView.center, zoom: startView.zoom, maxZoom: 19, maxPitch: 60,
   attributionControl: false, renderWorldCopies: false, fadeDuration: 250, dragRotate: true, touchPitch: true,
 });
 // No "tap, then slide" zoom: a quick second touch followed by a swipe was zooming the map out by surprise (Nov 29).
@@ -503,7 +521,7 @@ const PIN_OFFSET = [0, -21]; // the teardrop's tip sits on the spot
 const CREDITS = [
   'Map engine: <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>',
   'Base map: USGS The National Map',
-  'Topo lines: USGS 3DEP',
+  'Close-up aerial photo: State of Missouri 6-inch 2023-2024 (MSDIS); Topo lines: USGS 3DEP',
   'Roads: Forest Service; Public land: Forest Service and USGS PAD-US; © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
   'Names and heights: USGS GNIS, 3DEP; Trails: USDA Forest Service; Roads: © OpenStreetMap contributors',
 ];
@@ -675,7 +693,7 @@ function startLocation(centerOnIt) {
     showMe([p.coords.latitude, p.coords.longitude]);
     if (!followed || centerOnIt) {
       followed = true; centerOnIt = false;
-      if (MISSOURI.contains(me)) { setView(me, 14, true); note(''); }
+      if (MISSOURI.contains(me)) { setView(me, Math.max(getZ(), 14), true); note(''); }
       else fallback("You're outside Missouri, where this map has trails. Here's Willow Springs.");
     }
   }, () => { if (!followed) { followed = true; fallback('Location is off, so here is Willow Springs. Tap the blue button to try again.'); } },
@@ -699,7 +717,7 @@ document.getElementById('topo-btn').onclick = (e) => {
 };
 document.getElementById('sat-btn').onclick = (e) => {
   sat = !sat;
-  vis(['satlow', 'sat'], sat); vis('topo', !sat);
+  vis(['satlow', 'sat', 'sharp'], sat); vis('topo', !sat);
   map.setPaintProperty('bg', 'background-color', sat ? BG_SAT : BG_TOPO);
   // Light roads read on the photo; on the light plain map they turn dark gray
   [['road-high-main', '#f4f4f5', '#52525b'], ['road-high-all', '#f4f4f5', '#52525b'], ['road-low-main', '#e4e4e7', '#71717a'], ['road-low-all', '#e4e4e7', '#71717a'], ['dirt-line', '#e7e5e4', '#78716c']]
@@ -2819,6 +2837,7 @@ function onMoved() {
   clearTimeout(moveT); moveT = setTimeout(() => { drawMain(); peakHeights(); }, 250);
 }
 map.on('moveend', onMoved);
+map.on('moveend', () => { try { const c = map.getCenter(); localStorage.setItem(VIEW_KEY, JSON.stringify({ lat: +c.lat.toFixed(4), lng: +c.lng.toFixed(4), z: +map.getZoom().toFixed(1) })); } catch (e) { /* not kept, that's fine */ } });
 setTimeout(onMoved, 300);
 if (openParam) setTimeout(demoOpen, 1500);
 } // init
