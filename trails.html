@@ -173,7 +173,7 @@
   .maplibregl-ctrl-top-left { top: calc(44px + env(safe-area-inset-top)); }
   .maplibregl-ctrl-top-left .maplibregl-ctrl-group { display: none; }
   @media (min-width: 700px) { .maplibregl-ctrl-top-left .maplibregl-ctrl-group { display: block; } }
-  .maplibregl-popup { max-width: min(300px, 88vw) !important; }
+  .maplibregl-popup { max-width: min(300px, 88vw) !important; z-index: 20; }
   .maplibregl-popup-content { border-radius: 14px; padding: 12px 30px 12px 16px; box-shadow: 0 3px 14px rgba(0,0,0,.45); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
   .maplibregl-popup-close-button { font-size: 22px; width: 30px; height: 30px; color: #57534e; border-radius: 0 14px 0 8px; }
   #creds { display: none; position: absolute; z-index: 1000; left: 10px; bottom: calc(56px + env(safe-area-inset-bottom)); max-width: min(420px, calc(100vw - 96px)); font-size: 11px; line-height: 1.4; background: rgba(17,17,17,.88); color: #d6d3d1; border-radius: 10px; padding: 6px 9px; }
