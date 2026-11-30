@@ -153,6 +153,8 @@
   #navbar .nv-btns { display: flex; gap: 6px; }
   #navbar .tbtn { padding: 7px 11px; font-size: 14px; }
   #navbar .tbtn[hidden] { display: none; }
+  #plain-center { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 1000; background: rgba(17,17,17,.92); color: #60a5fa; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+  body.navigating #plain-center { display: none; }
   body.navigating header, body.navigating #planbar, body.navigating .key, body.navigating #trip-btn, body.navigating #lay-btn { display: none; }
   body.planning #note { top: 200px; }
   .stop-ic { width: 24px; height: 24px; border-radius: 50%; background: #fb923c; border: 3px solid #111; color: #111; font: 700 12px/18px system-ui, sans-serif; text-align: center; box-sizing: border-box; box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.6); }
@@ -215,6 +217,7 @@
 <div class="key"><span><i class="hwy"></i>Highway</span><span><i></i>Open to drive</span><span><i class="dirt"></i>Other roads</span><span><i class="topo"></i>Topo line</span><span><i class="land"></i>Public land</span><span><i class="pin"></i>Free Local America place</span><span class="k-trail"><i class="easy"></i>Easy trail</span><span class="k-trail"><i class="mod"></i>Moderate</span><span class="k-trail"><i class="hard"></i>Hard</span><span class="k-trail"><i class="unk"></i>Not rated</span></div>
 <div id="trip" role="dialog" aria-label="Trips" aria-hidden="true"><div class="grab"></div><div class="top"><h2 id="trip-title">Trips</h2><button class="close" type="button">Done</button></div><div id="trip-body"></div></div>
 <div id="planbar" hidden><div class="pb-top"><b id="pb-sum">Tap the map to add stops</b><button class="tbtn" id="pb-x" type="button">Close</button></div><div id="pb-modes"></div><button class="tbtn pri" id="pb-go" type="button" hidden>Start</button><div class="tbtns"><button class="tbtn" id="pb-undo" type="button">Undo</button><button class="tbtn" id="pb-clear" type="button">Clear</button><button class="tbtn" id="pb-share" type="button">Share</button><button class="tbtn" id="pb-save" type="button">Save</button></div><div class="pb-name" hidden><input id="pb-input" type="text" maxlength="80" placeholder="Name this route" aria-label="Route name"><button class="tbtn pri" id="pb-ok" type="button">Save</button></div><small>Tap a stop to take it out, or drag it to move it. Routes follow roads and trails in OpenStreetMap (routing by Local America’s own server).</small></div>
+<button class="tbtn" id="plain-center" type="button" hidden>Recenter</button>
 <div id="navbar" hidden><div class="nv-turn"><span id="nv-arrow" aria-hidden="true">↑</span><div><b id="nv-dist"></b><div id="nv-text">Starting…</div></div></div><div class="nv-row"><span id="nv-left"></span><span class="nv-btns"><button class="tbtn" id="nv-sound" type="button" aria-pressed="true">Sound on</button><button class="tbtn" id="nv-center" type="button" hidden>Recenter</button><button class="tbtn bad" id="nv-end" type="button">End</button></span></div></div>
 <div id="panel" role="dialog" aria-label="Map layers" aria-hidden="true"><div class="grab"></div><div class="top"><h2>Layers</h2><button class="close" type="button">Done</button></div><div id="panel-body"></div></div>
 <script>
@@ -680,11 +683,18 @@ const miles = (m) => (m < 0.1 ? 'under 0.1' : m < 10 ? m.toFixed(1) : Math.round
 
 // ---------- Where am I ----------
 let me = null, meMarker = null, followed = false;
+// Plain map: keeps the blue dot centered while followOn is true. Turned off when the user drags the map or jumps to a search result; the Recenter button turns it back on.
+let followOn = false;
+const plainCenter = document.getElementById('plain-center');
+function stopFollow() { followOn = false; if (!nav && me) plainCenter.hidden = false; }
+function recenterPlain() { followOn = true; plainCenter.hidden = true; if (me) setView(me, Math.max(getZ(), 14), true); }
+plainCenter.addEventListener('click', recenterPlain);
 function showMe(ll) {
   me = L.latLng(ll);
   if (!meMarker) meMarker = domMarker(me, '<div class="me-dot"></div>', 'mk-me').addTo(map);
   else meMarker.setLngLat(lngLat(me));
   if (typeof navMove === 'function') navMove();
+  if (followOn && !nav) map.easeTo({ center: lngLat(me), duration: 600 });
 }
 function startLocation(centerOnIt) {
   if (!navigator.geolocation) { fallback("This phone isn't sharing its location, so here's Willow Springs."); return; }
@@ -693,7 +703,7 @@ function startLocation(centerOnIt) {
     showMe([p.coords.latitude, p.coords.longitude]);
     if (!followed || centerOnIt) {
       followed = true; centerOnIt = false;
-      if (MISSOURI.contains(me)) { setView(me, Math.max(getZ(), 14), true); note(''); }
+      if (MISSOURI.contains(me)) { followOn = true; plainCenter.hidden = true; setView(me, Math.max(getZ(), 14), true); note(''); }
       else fallback("You're outside Missouri, where this map has trails. Here's Willow Springs.");
     }
   }, () => { if (!followed) { followed = true; fallback('Location is off, so here is Willow Springs. Tap the blue button to try again.'); } },
@@ -701,7 +711,7 @@ function startLocation(centerOnIt) {
 }
 function fallback(msg) { setView(WILLOW_SPRINGS, 12); note(msg, 6000); }
 document.getElementById('me-btn').onclick = () => {
-  if (me) { setView(me, Math.max(getZ(), 14), true); return; }
+  if (me) { recenterPlain(); return; }
   followed = false; startLocation(true);
 };
 let sat = true;
@@ -2135,6 +2145,7 @@ function showRoute(r) {
 function showPin(p) {
   setTrip(false);
   if (!myPinsOn) { myPinsOn = true; myPinMarks.forEach((m) => { m.getElement().style.display = ''; }); }
+  stopFollow();
   setView([p.lat, p.lng], Math.max(getZ(), 15), true);
   if (p.open) setTimeout(() => p.open(), 700);
 }
@@ -2415,7 +2426,7 @@ nvSound.addEventListener('click', () => {
   nvSound.textContent = navSound ? 'Sound on' : 'Sound off'; nvSound.setAttribute('aria-pressed', String(navSound));
   if (!navSound) try { speechSynthesis.cancel(); } catch (e) { /* fine */ }
 });
-map.on('dragstart', () => { if (nav) { nav.free = true; nvCenter.hidden = false; } });
+map.on('dragstart', (e) => { if (nav) { nav.free = true; nvCenter.hidden = false; } else if (e.originalEvent) stopFollow(); });
 const navRecenter = () => { if (nav) { nav.free = false; nvCenter.hidden = true; if (me) setView(me, Math.max(getZ(), 15), true); } };
 nvCenter.addEventListener('click', navRecenter);
 document.getElementById('me-btn').addEventListener('click', navRecenter);
@@ -2697,6 +2708,7 @@ function goFound(o) {
   // gas, food, stores and motels only get their one pin
   if (o.row && PK[o.k] && !placeOn[o.k] && placeRow[o.k]) placeRow[o.k].click();
   dropGo(o.ll, o.name, () => goPop(o.ll, o.name, o.sub));
+  stopFollow();
   map.flyTo({ center: lngLat(o.ll), zoom: Math.max(getZ(), o.row ? 16 : o.town ? 13 : 14), duration: 1200 });
   map.once('moveend', openGo);
 }
@@ -2746,6 +2758,7 @@ document.getElementById('find').addEventListener('submit', (e) => {
   setPanel(false);
   if (goMarker) goMarker.remove();
   dropGo(ll, 'Your GPS spot', () => goPop(ll));
+  stopFollow();
   map.flyTo({ center: lngLat(ll), zoom: Math.max(getZ(), 15), duration: 1200 });
   map.once('moveend', openGo);
   if (r.fixed) note('Read the second number as west (' + ll.lng.toFixed(5) + ').', 5000);
