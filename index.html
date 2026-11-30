@@ -741,6 +741,14 @@ async function loadData() {
   state.ready = true;
 }
 
+// Straight-line miles between two GPS points (haversine), exact to a few feet
+function milesBetween(lat1, lng1, lat2, lng2) {
+  const rad = Math.PI / 180;
+  const a = Math.sin((lat2 - lat1) * rad / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin((lng2 - lng1) * rad / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 function getPos(high = true) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject({ code: 0 });
@@ -768,11 +776,16 @@ async function findMe() {
   }
   logEvent('near_me_location_ready');
   try {
-    // Straight-line miles, worked out in our own database (no driving-miles lookup)
+    // Straight-line miles. Places whose GPS the phone already has (free places, and paid places after
+    // unlock) are measured right here, exactly. Locked paid places keep the database's rounded miles to
+    // their hidden point, so the real spot stays hidden. No map service is used.
     const { data, error } = await sb.rpc('poi_distances', { user_lat: c.latitude, user_lng: c.longitude });
     if (error) throw error;
     state.distances = {};
     (data || []).forEach((r) => { state.distances[r.id] = r.miles; });
+    state.locs.forEach((l) => {
+      if (hasCoords(l)) state.distances[l.id] = milesBetween(c.latitude, c.longitude, Number(l.latitude), Number(l.longitude));
+    });
     state.locStatus = 'ready';
     // How many places this person actually sees nearby (0 = they wanted something we don't have close by)
     const pool = state.locs.filter((l) => (!category || l.category === category) && state.distances[l.id] != null &&
