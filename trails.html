@@ -315,7 +315,7 @@ const smallFrom10 = (v) => ['step', ['zoom'], ['case', ['==', ['get', 'kind'], 3
 const BG_SAT = '#2a3324', BG_TOPO = '#e7e3d8';
 // Satellite photo at full brightness and color (Nov 29: the old dimming made it look gray and flat)
 const SAT_PAINT = { 'raster-contrast': 0.08 };
-// Dark road edges only close up (from zoom 15), so roads don't bury the picture zoomed out
+// Dark road edges fade in from zoom 14 (full by 16), so roads don't bury the picture zoomed out
 const CASE_OP = ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.5];
 const LBL = { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,.75)', 'text-halo-width': 1.4, 'text-halo-blur': 0.6 };
 // Point icons may sit on each other, but names move or step aside for them
@@ -704,7 +704,10 @@ document.getElementById('topo-btn').onclick = (e) => {
 document.getElementById('sat-btn').onclick = (e) => {
   sat = !sat;
   vis(['satlow', 'sat', 'sharp'], sat); vis('topo', !sat);
-  map.setPaintProperty('bg', 'background-color', sat ? BG_SAT : BG_TOPO); vis(CONTOUR_LAYERS, sat && topoOn);
+  map.setPaintProperty('bg', 'background-color', sat ? BG_SAT : BG_TOPO);
+  // Light roads read on the photo; on the light plain map they turn dark gray
+  [['road-high-main', '#f4f4f5', '#52525b'], ['road-high-all', '#f4f4f5', '#52525b'], ['road-low-main', '#e4e4e7', '#71717a'], ['road-low-all', '#e4e4e7', '#71717a'], ['dirt-line', '#e7e5e4', '#78716c']]
+    .forEach(([id, light, dark]) => { if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', sat ? light : dark); }); vis(CONTOUR_LAYERS, sat && topoOn);
   if (sat) { e.currentTarget.querySelector('span').textContent = 'Map'; e.currentTarget.ariaLabel = 'Switch to the plain map'; }
   else { e.currentTarget.querySelector('span').textContent = 'Satellite'; e.currentTarget.ariaLabel = 'Switch to satellite'; }
   document.getElementById('topo-btn').style.display = sat ? '' : 'none';
