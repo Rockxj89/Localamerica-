@@ -51,7 +51,7 @@ async function guard(context, baseURL) {
     }
     if (url.hostname === new URL(S.SUPABASE_URL).hostname) {
       if (url.pathname.startsWith('/storage/')) return route.abort(); // photos aren't needed; saves bandwidth
-      const read = method === 'GET' || method === 'HEAD' || (method === 'POST' && url.pathname === '/rest/v1/rpc/poi_distances');
+      const read = method === 'GET' || method === 'HEAD' || (method === 'POST' && (url.pathname === '/rest/v1/rpc/poi_distances' || url.pathname === '/functions/v1/road-miles'));
       if (read) return route.continue();
       if (method === 'POST' && url.pathname === '/rest/v1/poi_traffic_events') {
         try { state.traffic.push(...[].concat(JSON.parse(req.postData() || '[]'))); } catch (e) { /* not JSON */ }
@@ -59,6 +59,7 @@ async function guard(context, baseURL) {
       state.stopped.push(`${method} ${url.pathname}`); // visit counting and anything else that writes
       return route.abort();
     }
+    if (url.hostname === 'route.localamerica.us') return route.continue(); // road miles for Near me
     // Offline copies, only for runs on a computer that can't reach the script sites (not used on GitHub)
     if (process.env.LA_LOCAL_CDN_DIR && url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase-js')) {
       return route.fulfill({ path: require('path').join(process.env.LA_LOCAL_CDN_DIR, 'supabase.js'), contentType: 'text/javascript' });
@@ -171,11 +172,7 @@ test('Near me shows only the closest 5, nearest first', async ({ browser, baseUR
   const labels = await cards.evaluateAll((els) => els.map((e) => e.querySelector('[data-act="dist"]').textContent));
   const shownMiles = labels.map((l) => Number(/About ([\d.]+) mi/.exec(l)[1]));
   expect(shownMiles, 'nearest first').toEqual([...shownMiles].sort((a, b) => a - b));
-  // Nothing closer was left out (same miles the app got, from the public distance function)
-  const miles = Object.fromEntries((await S.distancesFrom(S.AVA)).map((r) => [r.id, Number(r.miles)]));
-  const camps = places.filter((p) => p.category === 'Established campsites' && miles[p.id] != null && miles[p.id] <= S.NEAR_MILES);
-  const farthestShown = Math.max(...shownIds.map((id) => miles[id]));
-  for (const p of camps) if (!shownIds.includes(p.id)) expect(miles[p.id], `${p.name} is closer than a place shown`).toBeGreaterThanOrEqual(farthestShown);
+  // (Road miles come from the route server, so the test checks order and count, not the exact list.)
   noErrors(state);
   await context.close();
 });
