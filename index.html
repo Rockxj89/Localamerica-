@@ -268,7 +268,7 @@ const CFG = {
   SUPABASE_KEY: 'sb_publishable_2ExdXbNtW9HpuOGAq1Oa7g_gPdONH_s',
   CHECKOUT_URL: 'https://ycdlxdijrlfsxvxksyrq.supabase.co/functions/v1/checkout',
   ROAD_URL: 'https://ycdlxdijrlfsxvxksyrq.supabase.co/functions/v1/road-miles',
-  ROUTER_URL: 'https://route.localamerica.us/sources_to_targets',
+  ROUTER_URL: 'https://route.localamerica.us/route',
   ROAD_CANDIDATE_MILES: 80,
   UNLOCK_PRICE: '$4.99',
   PHOTO_BUCKET: 'poi-photos',
@@ -744,20 +744,23 @@ async function loadData() {
   state.ready = true;
 }
 
-// Road miles from the route server for a list of { id, lat, lng } places (20 per request)
+// Road miles from the route server for a list of { id, lat, lng } places: one driving route each, 10 at a time
 async function roadMiles(from, targets) {
   const out = {};
-  for (let i = 0; i < targets.length; i += 20) {
-    const chunk = targets.slice(i, i + 20);
-    const res = await fetch(CFG.ROUTER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sources: [{ lat: from.lat, lon: from.lng }],
-        targets: chunk.map((t) => ({ lat: t.lat, lon: t.lng })), costing: 'auto', units: 'miles' }) });
-    if (!res.ok) throw new Error('route');
-    const j = await res.json();
-    ((j.sources_to_targets || [])[0] || []).forEach((r) => {
-      const t = chunk[r && r.to_index];
-      if (t && r.distance != null) out[t.id] = r.distance;
-    });
+  for (let i = 0; i < targets.length; i += 10) {
+    const batch = targets.slice(i, i + 10);
+    const results = await Promise.all(batch.map(async (t) => {
+      try {
+        const res = await fetch(CFG.ROUTER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ locations: [{ lat: from.lat, lon: from.lng }, { lat: t.lat, lon: t.lng }],
+            costing: 'auto', units: 'miles' }) });
+        if (!res.ok) return null;
+        const j = await res.json();
+        const len = j && j.trip && j.trip.summary && j.trip.summary.length;
+        return typeof len === 'number' ? { id: t.id, miles: len } : null;
+      } catch (e) { return null; }
+    }));
+    results.forEach((r) => { if (r) out[r.id] = r.miles; });
   }
   return out;
 }

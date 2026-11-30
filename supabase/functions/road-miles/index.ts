@@ -6,9 +6,8 @@
 // Input: POST {"lat": number, "lng": number}. Output: {"miles": {"<place id>": whole road miles}}.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const ROUTER = "https://route.localamerica.us/sources_to_targets";
+const ROUTER = "https://route.localamerica.us/route";
 const MAX_STRAIGHT_MILES = 80; // road miles are never shorter than straight-line miles
-const CHUNK = 20; // targets per route-server request (keeps requests inside the server's matrix limit)
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -58,31 +57,30 @@ Deno.serve(async (req) => {
     targets.push({ id: l.id, lat: hLat, lng: hLng });
   }
 
+  // One driving route per place (the route server exposes /route, not the matrix call), 10 at a time.
   const miles: Record<string, number> = {};
-  for (let i = 0; i < targets.length; i += CHUNK) {
-    const chunk = targets.slice(i, i + CHUNK);
-    let res: Response;
-    try {
-      res = await fetch(ROUTER, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sources: [{ lat, lon: lng }],
-          targets: chunk.map((t) => ({ lat: t.lat, lon: t.lng })),
-          costing: "auto",
-          units: "miles",
-        }),
-      });
-    } catch {
-      return json({ error: "route server unavailable" }, 502);
-    }
-    if (!res.ok) return json({ error: "route server unavailable" }, 502);
-    const j = await res.json().catch(() => null);
-    const row = j?.sources_to_targets?.[0] ?? [];
-    for (const c of row) {
-      const t = chunk[c?.to_index];
-      if (t && c.distance != null) miles[String(t.id)] = Math.round(c.distance);
-    }
+  for (let i = 0; i < targets.length; i += 10) {
+    const batch = targets.slice(i, i + 10);
+    const results = await Promise.all(batch.map(async (t) => {
+      try {
+        const res = await fetch(ROUTER, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            locations: [{ lat, lon: lng }, { lat: t.lat, lon: t.lng }],
+            costing: "auto",
+            units: "miles",
+          }),
+        });
+        if (!res.ok) return null;
+        const j = await res.json().catch(() => null);
+        const len = j?.trip?.summary?.length;
+        return typeof len === "number" ? { id: t.id, miles: Math.round(len) } : null;
+      } catch {
+        return null;
+      }
+    }));
+    for (const r of results) if (r) miles[String(r.id)] = r.miles;
   }
   return json({ miles });
 });
