@@ -436,6 +436,9 @@ const style = {
     lineL('nav-line', 'navl', { 'line-color': '#3b82f6', 'line-width': 7 }),
   ],
 };
+// A browser that can't draw the new map (no WebGL, very rare on phones) gets the older copy of this page
+const canDraw = (() => { try { const c = document.createElement('canvas'); return !!(window.maplibregl && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } })();
+if (!canDraw) { location.replace('/trails-classic.html' + location.search + location.hash); return; }
 const map = new maplibregl.Map({
   container: 'map', style, center: [WILLOW_SPRINGS[1], WILLOW_SPRINGS[0]], zoom: 12, maxZoom: 19, maxPitch: 60,
   attributionControl: false, renderWorldCopies: false, fadeDuration: 250, dragRotate: true, touchPitch: true,
