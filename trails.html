@@ -52,10 +52,10 @@
   .key { position: absolute; left: 10px; right: 76px; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 1000; max-width: 420px; background: rgba(17,17,17,.86); color: var(--tan); border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.35); padding: 8px 12px; font-size: 13px; display: flex; gap: 6px 14px; flex-wrap: wrap; pointer-events: none; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
   .key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .key i { display: inline-block; width: 22px; height: 6px; background: var(--gold); border: 2px solid #111; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255,255,255,.45); }
-  .key i.dirt { height: 3px; background: #b9bdc4; border: 1px solid #27272a; box-shadow: none; }
+  .key i.dirt { height: 2px; background: #e7e5e4; border: 0; opacity: .7; box-shadow: none; }
   .key i.topo { height: 0; background: none; border: 0; border-top: 2px solid #c98a4e; border-radius: 0; box-shadow: none; }
   .key i.land { width: 16px; height: 12px; background: rgba(74,222,128,.35); border: 2px solid #bbf7d0; border-radius: 3px; box-shadow: none; }
-  .key i.hwy { height: 5px; background: #cfd3d9; border: 1px solid #27272a; box-shadow: none; }
+  .key i.hwy { height: 4px; background: #f4f4f5; border: 0; box-shadow: none; }
   .key i.pin { width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--freeblue); box-shadow: none; }
   .fab { position: absolute; right: 12px; z-index: 1000; width: 54px; height: 54px; border-radius: 16px; border: 1px solid rgba(245,230,200,.18); background: rgba(17,17,17,.88); box-shadow: 0 2px 10px rgba(0,0,0,.4); font-size: 11px; font-weight: 600; color: var(--tan); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 0; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
   .fab svg { width: 24px; height: 24px; }
@@ -307,13 +307,17 @@ const lineL = (id, source, paint, extra = {}) => ({ id, type: 'line', source, ..
 // Same, with one width when the condition is true and another when not
 const zwIf = (cond, a, b) => ['interpolate', ['exponential', 1.4], ['zoom'], ...[[8, 0.45], [12, 0.85], [14, 1], [17, 1.5], [19, 2]].flatMap(([z, k]) => [z, ['case', cond, a * k, b * k]])];
 // Road widths by kind (freeway, highway, road, street), scaled with the zoom
-const RBASE = ['match', ['get', 'kind'], 1, 4.5, 2, 3.5, 3, 3, 2.5];
+// Thin, light lines like onX (Nov 29): highways a little wider, town streets thinnest
+const RBASE = ['match', ['get', 'kind'], 1, 3, 2, 2.2, 3, 1.5, 1.1];
 const rw = (plus) => ['interpolate', ['linear'], ['zoom'], 8, ['+', ['*', 0.5, RBASE], plus * 0.7], 12, ['+', ['*', 0.8, RBASE], plus], 13, ['+', RBASE, plus], 16, ['+', ['*', 1.5, RBASE], plus], 19, ['+', ['*', 2.4, RBASE], plus * 1.4]];
 // Small roads (kind 3) only show from zoom 10 in the zoomed-out roads file
 const smallFrom10 = (v) => ['step', ['zoom'], ['case', ['==', ['get', 'kind'], 3], 0, v], 10, v];
 const BG_SAT = '#2a3324', BG_TOPO = '#e7e3d8';
-const SAT_PAINT = { 'raster-brightness-max': 0.8, 'raster-saturation': -0.2, 'raster-contrast': 0.05 };
-const LBL = { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,.88)', 'text-halo-width': 1.7, 'text-halo-blur': 0.4 };
+// Satellite photo at full brightness and color (Nov 29: the old dimming made it look gray and flat)
+const SAT_PAINT = { 'raster-contrast': 0.08 };
+// Dark road edges only close up (from zoom 15), so roads don't bury the picture zoomed out
+const CASE_OP = ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.5];
+const LBL = { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,.75)', 'text-halo-width': 1.4, 'text-halo-blur': 0.6 };
 // Point icons may sit on each other, but names move or step aside for them
 const symbolPts = (id, source, extra) => Object.assign({ id, type: 'symbol', source, layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true } }, extra || {});
 const style = {
@@ -386,14 +390,13 @@ const style = {
     lineL('land-lo-line', 'land-lo', { 'line-color': '#bbf7d0', 'line-width': zw(2), 'line-opacity': 0.85 }, { maxzoom: 11 }),
     lineL('land-hi-line', 'land-edge', { 'line-color': '#bbf7d0', 'line-width': zw(2), 'line-opacity': 0.85 }, { minzoom: 11 }),
     // Roads: every dark edge under every gray line, so crossings stay clean; highways over small roads
-    lineL('dirt-case', 'dirt', { 'line-color': '#27272a', 'line-width': zw(4.5), 'line-opacity': 0.7 }, { minzoom: 10 }),
-    lineL('road-case-main', 'roads-main', { 'line-color': '#27272a', 'line-width': rw(2), 'line-opacity': smallFrom10(0.85) }, { minzoom: 8, maxzoom: 12 }),
-    lineL('road-case-all', 'roads-all', { 'line-color': '#27272a', 'line-width': rw(2), 'line-opacity': 0.85 }, { minzoom: 12 }),
-    lineL('dirt-line', 'dirt', { 'line-color': '#b9bdc4', 'line-width': zw(2.5) }, { minzoom: 10 }),
-    lineL('road-low-main', 'roads-main', { 'line-color': '#b9bdc4', 'line-width': rw(0), 'line-opacity': smallFrom10(1) }, { minzoom: 8, maxzoom: 12, filter: ['==', ['get', 'h'], 0] }),
-    lineL('road-low-all', 'roads-all', { 'line-color': '#b9bdc4', 'line-width': rw(0) }, { minzoom: 12, filter: ['==', ['get', 'h'], 0] }),
-    lineL('road-high-main', 'roads-main', { 'line-color': '#cfd3d9', 'line-width': rw(0), 'line-opacity': smallFrom10(1) }, { minzoom: 8, maxzoom: 12, filter: ['==', ['get', 'h'], 1] }),
-    lineL('road-high-all', 'roads-all', { 'line-color': '#cfd3d9', 'line-width': rw(0) }, { minzoom: 12, filter: ['==', ['get', 'h'], 1] }),
+    lineL('dirt-case', 'dirt', { 'line-color': '#27272a', 'line-width': zw(2.6), 'line-opacity': CASE_OP }, { minzoom: 14 }),
+    lineL('road-case-all', 'roads-all', { 'line-color': '#27272a', 'line-width': rw(1.2), 'line-opacity': CASE_OP }, { minzoom: 14 }),
+    lineL('dirt-line', 'dirt', { 'line-color': '#e7e5e4', 'line-width': zw(1.3), 'line-opacity': 0.6 }, { minzoom: 10 }),
+    lineL('road-low-main', 'roads-main', { 'line-color': '#e4e4e7', 'line-width': rw(0), 'line-opacity': smallFrom10(0.75) }, { minzoom: 8, maxzoom: 12, filter: ['==', ['get', 'h'], 0] }),
+    lineL('road-low-all', 'roads-all', { 'line-color': '#e4e4e7', 'line-width': rw(0), 'line-opacity': 0.8 }, { minzoom: 12, filter: ['==', ['get', 'h'], 0] }),
+    lineL('road-high-main', 'roads-main', { 'line-color': '#f4f4f5', 'line-width': rw(0), 'line-opacity': smallFrom10(0.92) }, { minzoom: 8, maxzoom: 12, filter: ['==', ['get', 'h'], 1] }),
+    lineL('road-high-all', 'roads-all', { 'line-color': '#f4f4f5', 'line-width': rw(0), 'line-opacity': 0.95 }, { minzoom: 12, filter: ['==', ['get', 'h'], 1] }),
     // Hiking, bike and horse trails, colored by how hard they are
     lineL('trails-edge', 'trails', { 'line-color': '#111', 'line-width': zw(6.5), 'line-opacity': 0.75 }, { layout: NONE }),
     lineL('trails-line', 'trails', { 'line-color': ['match', ['get', 'lvl'], 'easy', '#22c55e', 'mod', '#3b82f6', 'hard', '#ef4444', '#ffffff'], 'line-width': zw(3.5), 'line-dasharray': [2.3, 1.7] }, { layout: NONE }),
@@ -413,22 +416,22 @@ const style = {
     // Names. Layers higher in this list win when two names would overlap: towns, then road numbers, peaks,
     // Forest Service road names, hollows.
     { id: 'lbl-valley', type: 'symbol', source: 'names', minzoom: 13, filter: ['in', ['get', 'k'], ['literal', ['v', 'r', 'g']]],
-      layout: { 'text-field': ['get', 'n'], 'text-font': FONT_IT, 'text-size': 12, 'text-padding': 4, 'text-max-width': 9 }, paint: Object.assign({}, LBL, { 'text-color': '#f5f5f4' }) },
+      layout: { 'text-field': ['get', 'n'], 'text-font': FONT_IT, 'text-size': 11, 'text-padding': 4, 'text-max-width': 9 }, paint: Object.assign({}, LBL, { 'text-color': '#f5f5f4' }) },
     { id: 'lbl-fs', type: 'symbol', source: 'fs', minzoom: 13, filter: ['all', ['==', ['get', 'o'], 1], ['has', 'lb']],
-      layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'lb'], 'text-font': FONT, 'text-size': 12, 'text-max-angle': 35, 'text-padding': 8, 'text-keep-upright': true },
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'lb'], 'text-font': FONT, 'text-size': 11, 'text-max-angle': 35, 'text-padding': 8, 'text-keep-upright': true },
       paint: { 'text-color': '#f5e6c8', 'text-halo-color': '#111', 'text-halo-width': 2.2 } },
     { id: 'lbl-peak', type: 'symbol', source: 'names', minzoom: 12, filter: ['==', ['get', 'k'], 'p'],
-      layout: { 'icon-image': 'peak', 'icon-anchor': 'bottom', 'text-anchor': 'top', 'text-offset': [0, 0.15], 'text-field': ['case', ['has', 'h'], ['concat', ['get', 'n'], '\n', ['get', 'h'], ' ft'], ['get', 'n']], 'text-font': FONT, 'text-size': 12, 'text-padding': 4, 'text-max-width': 9 },
+      layout: { 'icon-image': 'peak', 'icon-anchor': 'bottom', 'text-anchor': 'top', 'text-offset': [0, 0.15], 'text-field': ['case', ['has', 'h'], ['concat', ['get', 'n'], '\n', ['get', 'h'], ' ft'], ['get', 'n']], 'text-font': FONT, 'text-size': 11, 'text-padding': 4, 'text-max-width': 9 },
       paint: LBL },
     ...['main', 'all'].map((s) => ({ id: 'shield-' + s, type: 'symbol', source: 'roads-' + s, minzoom: s === 'main' ? 8 : 12, maxzoom: s === 'main' ? 12 : 24, filter: s === 'main' ? ['all', ['has', 's'], ['any', ['!=', ['get', 'kind'], 3], ['>=', ['zoom'], 10]]] : ['has', 's'],
-      layout: { 'symbol-placement': 'line', 'symbol-spacing': 280, 'symbol-sort-key': ['-', 0, ['get', 'rk']], 'text-field': ['get', 's'], 'text-font': FONT, 'text-size': 11,
+      layout: { 'symbol-placement': 'line', 'symbol-spacing': 280, 'symbol-sort-key': ['-', 0, ['get', 'rk']], 'text-field': ['get', 's'], 'text-font': FONT, 'text-size': 10,
         'text-rotation-alignment': 'viewport', 'text-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
         'icon-image': ['case', ['==', ['get', 'c'], 'us'], 'shield-us', 'shield'], 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 6, 2, 6], 'text-padding': 30 },
       paint: { 'text-color': '#27272a' } })),
     { id: 'lbl-t', type: 'symbol', source: 'names', minzoom: 12, filter: ['==', ['get', 'k'], 't'],
-      layout: { 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': 13, 'text-padding': 4, 'text-max-width': 9, 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.9 }, paint: LBL },
+      layout: { 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': 12, 'text-padding': 4, 'text-max-width': 9, 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.9 }, paint: LBL },
     { id: 'lbl-T', type: 'symbol', source: 'names', minzoom: 10, filter: ['==', ['get', 'k'], 'T'],
-      layout: { 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 13, 14, 15.5], 'text-letter-spacing': 0.02, 'text-padding': 4, 'text-max-width': 9, 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.9 }, paint: LBL },
+      layout: { 'text-field': ['get', 'n'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 12, 14, 14], 'text-letter-spacing': 0.02, 'text-padding': 4, 'text-max-width': 9, 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.9 }, paint: LBL },
     // Points: forest camping, places, wildfires
     symbolPts('camp', 'camp', { layout: { 'icon-image': ['get', 'ic'], 'icon-allow-overlap': true, visibility: 'none' } }),
     symbolPts('places', 'places'),
