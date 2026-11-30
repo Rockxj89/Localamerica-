@@ -169,8 +169,8 @@ test('Near me shows only the closest 5, nearest first', async ({ browser, baseUR
   await expect(cards).toHaveCount(S.NEAR_COUNT);
   await expect(page.getByRole('button', { name: 'Show more places' })).toHaveCount(0);
   const shownIds = await cards.evaluateAll((els) => els.map((e) => Number(e.querySelector('a[href^="#/p/"]').getAttribute('href').split('/').pop())));
-  const labels = await cards.evaluateAll((els) => els.map((e) => e.querySelector('[data-act="dist"]').textContent));
-  const shownMiles = labels.map((l) => Number(/About ([\d.]+) mi/.exec(l)[1]));
+  const labels = await cards.evaluateAll((els) => els.map((e) => e.querySelector('[data-miles]').textContent));
+  const shownMiles = labels.map((l) => Number(/^([\d.]+) miles$/.exec(l)[1]));
   expect(shownMiles, 'nearest first').toEqual([...shownMiles].sort((a, b) => a - b));
   // (Road miles come from the route server, so the test checks order and count, not the exact list.)
   noErrors(state);

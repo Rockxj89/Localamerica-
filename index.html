@@ -870,7 +870,11 @@ function distanceUi(l) {
     return { label: 'Distance', hint: '' };
   }
   if (d == null) return { label: 'Unavailable', hint: '' };
-  return { label: `About ${fmtMi(d)} away`, hint: '(by road)' };
+  // Once distances are known: the mileage line only, and paid places get a Buy now button to their page
+  const n = Number(d);
+  const miles = `${n < 10 ? n.toFixed(1) : Math.round(n)} miles`;
+  if (isFree(l)) return { label: '', hint: miles, miles };
+  return { label: 'Buy now', hint: miles, miles, act: 'buy' };
 }
 
 const btnTile = `${btnBase.replace('whitespace-nowrap', '').replace('text-base ', '')} h-11 gap-1.5 px-3.5 text-sm bg-actionblue text-white shadow-btn hover:bg-actionbluehover`;
@@ -894,8 +898,8 @@ function cardHtml(l) {
       ${hasCoords(l) ? `<span data-clarity-mask="true" class="inline-flex flex-wrap items-center gap-x-1 t-xs text-secondary tabular-nums">${icon('pin', 'ico-xs')}<span>GPS:</span><span class="select-text" title="Long-press the coordinates to copy them">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</span></span>` : ''}
       <div class="hidden md:block"><p class="clamp3 t-sm text-secondary">${esc(excerpt(l.description))}</p></div>
       <div class="mt-auto min-w-0 pt-1">
-        <button type="button" data-act="dist" data-id="${l.id}" aria-label="Show distance to ${esc(l.name)}" class="${btnTile}" ${du.busy ? 'disabled' : ''}>${icon('nav', 'ico-sm')}${esc(du.label)}</button>
-        ${du.hint ? `<p class="mt-2 t-xs text-secondary" role="status">${esc(du.hint)}</p>` : ''}
+        ${du.label ? `<button type="button" data-act="${du.act || 'dist'}" data-id="${l.id}" aria-label="${du.act === 'buy' ? 'Buy now: ' + esc(l.name) : 'Show distance to ' + esc(l.name)}" class="${btnTile}" ${du.busy ? 'disabled' : ''}>${du.act === 'buy' ? '' : icon('nav', 'ico-sm')}${esc(du.label)}</button>` : ''}
+        ${du.hint ? `<p class="${du.miles ? 'mt-1 t-sm font-semibold text-secondary' : 'mt-2 t-xs text-secondary'}" ${du.miles ? 'data-miles' : 'role="status"'}>${esc(du.hint)}</p>` : ''}
       </div>
     </div>
   </article>`;
@@ -1838,6 +1842,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'vv-prev') return vvGo(-1);
   if (act === 'vv-next') return vvGo(1);
   if (act === 'more') { state.shown += CFG.PAGE_SIZE; return render(); }
+  if (act === 'buy') { location.hash = `#/p/${el.dataset.id}`; return; }
   if (act === 'dist') {
     // First tap: find the phone and show road miles on every card
     if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
