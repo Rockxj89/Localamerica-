@@ -1,13 +1,14 @@
 // Trails map "phone memory": keeps the map squares you've already looked at on the phone,
 // so going back to a spot shows the photo and topo lines at once instead of downloading them again.
-// It only runs for the private trails pages (its scope starts with /trails); the rest of the site keeps sw.js.
+// It only runs for the trails pages (its scope starts with /trails); the rest of the site keeps sw.js.
 // It never touches sign-in, Supabase, payments, tracking or the place data: only public map pictures.
 const TILES = 'trails-tiles-v1';
 const MAX_TILES = 2500; // about 100 MB of squares at most; the oldest go first
 const HOSTS = [
   'basemap.nationalmap.gov',        // satellite and plain map squares (USGS)
   'carto.nationalmap.gov',          // topo lines (USGS)
-  'stateimagery.msdis.missouri.edu' // sharp Missouri photo (state of Missouri, MSDIS)
+  'stateimagery.msdis.missouri.edu', // sharp Missouri photo (state of Missouri, MSDIS)
+  's3.amazonaws.com'                // elevation squares for hill shading (Terrain Tiles on AWS), path checked below
 ];
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -33,6 +34,7 @@ self.addEventListener('fetch', (event) => {
   let url;
   try { url = new URL(req.url); } catch { return; }
   if (!HOSTS.includes(url.hostname)) return; // everything else goes straight to the network as usual
+  if (url.hostname === 's3.amazonaws.com' && !url.pathname.startsWith('/elevation-tiles-prod/terrarium/')) return;
 
   event.respondWith((async () => {
     const c = await caches.open(TILES);
