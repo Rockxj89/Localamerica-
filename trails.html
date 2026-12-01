@@ -2390,8 +2390,22 @@ async function startNav() {
   if (!nav) return;
   if (!route) { endNav(); note("Couldn't get turn-by-turn directions from here. Check your signal, or move the start onto a road.", 7000); return; }
   nav.route = route; navDraw();
-  setView(me, Math.max(getZ(), 16), true);
+  setView(me, Math.max(getZ(), 15.5), true);
   navMove();
+}
+// Heading up: the map turns so the road ahead of you points to the top of the phone
+function navBearing(r, along) {
+  return navBearingFrom(me, navAheadPoint(r, along, 40));
+}
+function navAheadPoint(r, along, metres) {
+  const target = along + metres;
+  for (let i = 0; i < r.cum.length - 1; i++) if (r.cum[i + 1] >= target) return r.line[i + 1];
+  return r.line[r.line.length - 1];
+}
+function navBearingFrom(from, to) {
+  const r = Math.PI / 180, dLng = (to[1] - from.lng) * r, la1 = from.lat * r, la2 = to[0] * r;
+  const y = Math.sin(dLng) * Math.cos(la2), x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dLng);
+  return ((Math.atan2(y, x) / r) + 360) % 360;
 }
 function endNav() {
   if (!nav) return;
@@ -2412,9 +2426,8 @@ async function navReroute() {
   if (!nav) return;
   nav.asking = false;
   // wait longer before each new ask until you're back on a route, so a phone parked off the roads can't swamp our server
-  nav.wait = Math.min(nav.wait * 2, 300000);
-  if (route) { nav.route = route; nav.along = 0; nav.off = 0; nav.base = null; nav.said = {}; navDraw(); speak('New route.'); navMove(); }
-  else { nvArrow.textContent = '↑'; nvDist.textContent = ''; nvText.textContent = 'Head to the blue route'; }
+  if (route) { nav.wait = 15000; nav.route = route; nav.along = 0; nav.off = 0; nav.base = null; nav.said = {}; navDraw(); speak('New route.'); navMove(); }
+  else { nav.wait = Math.min(nav.wait * 2, 300000); nvArrow.textContent = '↑'; nvDist.textContent = ''; nvText.textContent = 'Head to the blue route'; }
 }
 // Runs each time the phone reports where you are
 function navMove() {
@@ -2449,7 +2462,7 @@ function navMove() {
     else if (n.metres <= soon && !nav.said[k]) { nav.said[k] = 'soon'; speak('In ' + navGeo.say(n.metres).replace(' ft', ' feet').replace(' mi', ' miles') + ', ' + n.step.soon); }
   }
   nvLeft.textContent = miles(left / 1609.34).replace(' mi', ' miles') + ' left';
-  if (!nav.free && !userBusy) map.easeTo({ center: lngLat(me), duration: 800 });
+  if (!nav.free && !userBusy) map.easeTo({ center: lngLat(me), bearing: navBearing(r, s.along), duration: 800 });
 }
 goBtn.addEventListener('click', startNav);
 document.getElementById('nv-end').addEventListener('click', endNav);
