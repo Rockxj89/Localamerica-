@@ -1184,6 +1184,37 @@ function viewList(cat) {
   </div>`;
 }
 
+// "Explore more": 4 photo tiles under the field notes, one each from these place types,
+// picked at random (never the place you're on), then a button to Home. Owner's design, Nov 30, 2026.
+// Same as the /places/ pages (api/place.js). Tiles show only a photo, the name and Free/Paid: never coordinates.
+const EXPLORE_TYPES = ['Swimming holes', 'Rappelling bluffs', 'Scenic views', 'Popular locations'];
+// Picked once per place visit, so the tiles don't reshuffle every time the page redraws
+let explorePicks = { id: null, picks: [] };
+function exploreBox(currentId) {
+  if (explorePicks.id !== String(currentId)) {
+    explorePicks = { id: String(currentId), picks: EXPLORE_TYPES.map((type) => {
+      const pool = state.locs.filter((x) => x.category === type && String(x.id) !== String(currentId) && (state.photos[x.id] || []).length);
+      return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    }).filter(Boolean) };
+  }
+  const picks = explorePicks.picks;
+  if (!picks.length) return '';
+  return `
+    <section>
+      <div class="grid grid-cols-2 gap-3">
+        ${picks.map((x) => `<a href="#/p/${x.id}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-white shadow-card">
+          <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset">
+            <img loading="lazy" src="${esc(sizedUrl(state.photos[x.id][0].object_key, 640))}" alt="${esc(x.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+            <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white">${esc(x.name)}</h3>
+          </div>
+          <div class="p-3">${accessBadge(x, true)}</div>
+        </a>`).join('')}
+      </div>
+      <a href="#/" class="${btnSecondary} mt-4 w-full">Explore more ${icon('arrow', 'ico-sm')}</a>
+    </section>`;
+}
+
 function viewPlace(id) {
   const l = state.locs.find((x) => String(x.id) === String(id));
   if (!l) {
@@ -1246,6 +1277,8 @@ function viewPlace(id) {
       <p class="mt-4 whitespace-pre-line t-base leading-7 text-secondary">${l.description && l.description.trim() ? esc(l.description.trim()) : 'No field notes have been added for this location yet.'}</p>
     </section>
 
+    ${exploreBox(l.id)}
+
 
     ${!gps ? `
     <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
@@ -1275,8 +1308,6 @@ function viewPlace(id) {
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
       <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
     </section>`}
-
-    <a href="#/places" class="${btnTertiary}">${icon('back', 'ico-sm')} Back to all places</a>
   </article>`;
 }
 

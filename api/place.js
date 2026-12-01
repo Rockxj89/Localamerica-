@@ -227,8 +227,38 @@ document.getElementById('app').style.setProperty('--stars','url("data:image/svg+
 </html>`;
 }
 
+// "Explore more": 4 photo tiles under the field notes, one each from these place types,
+// picked at random (never the place you're on), then a button to Home. Owner's design, Nov 30, 2026.
+// Tiles show only a photo, the name and Free/Paid: never coordinates.
+const EXPLORE_TYPES = ['Swimming holes', 'Rappelling bluffs', 'Scenic views', 'Popular locations'];
+function pickExplore(places, photosByPlace, currentId) {
+  return EXPLORE_TYPES.map((type) => {
+    const pool = places.filter((x) => x.category === type && x.id !== currentId && (photosByPlace[x.id] || []).length);
+    if (!pool.length) return null;
+    const x = pool[Math.floor(Math.random() * pool.length)];
+    return { slug: x.slug, name: x.name, free: x.free, photo: photosByPlace[x.id][0] };
+  }).filter(Boolean);
+}
+function exploreBox(picks) {
+  if (!picks || !picks.length) return '';
+  return `
+    <section>
+      <div class="grid grid-cols-2 gap-3">
+        ${picks.map((x) => `<a href="/places/${esc(x.slug)}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-white shadow-card">
+          <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset">
+            <img loading="lazy" src="${esc(S.sizedUrl(x.photo, 640))}" alt="${esc(x.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
+            <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white">${esc(x.name)}</h3>
+          </div>
+          <div class="p-3"><span class="inline-flex items-center gap-1 text-[13px] font-semibold leading-tight ${x.free ? 'text-freeblue' : 'text-black'}">${icon(x.free ? 'unlock' : 'lock', 'ico-xs')}<span>${x.free ? 'Free access' : 'Paid access'}</span></span></div>
+        </a>`).join('')}
+      </div>
+      <a href="/" class="${btnSecondary} mt-4 w-full">Explore more ${icon('arrow', 'ico-sm')}</a>
+    </section>`;
+}
+
 // ---------- one place ----------
-function placeBody(p, photos, sample, near) {
+function placeBody(p, photos, sample, near, explore) {
   const road = roadInfo(p);
   const label = S.catLabel(p.category);
   const gps = hasGps(p);
@@ -296,6 +326,7 @@ function placeBody(p, photos, sample, near) {
       <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary">Field notes</h2>
       <p class="mt-4 whitespace-pre-line t-base leading-7 text-secondary">${notes ? esc(notes) : 'No field notes have been added for this location yet.'}</p>
     </section>
+    ${exploreBox(explore)}
     ${unlockBox}
     <a href="${esc(S.catUrl(p.category))}" class="${btnSecondary}">See all ${esc(label.toLowerCase())} ${icon('arrow', 'ico-sm')}</a>
   </article>`;
@@ -353,6 +384,8 @@ module.exports = async (req, res) => {
   // Closest town, for photo labels and Google's hidden labels (rounded miles, no coordinates)
   let near = null;
   try { near = (await S.loadNearestTowns())[p.id] || null; } catch (e) { console.error(e); }
+  let explore = [];
+  try { explore = pickExplore(places, await S.loadAllPhotos(), p.id); } catch (e) { console.error(e); }
 
   const label = S.catLabel(p.category);
   const title = `${p.name} – ${label} in Mark Twain National Forest | Local America`;
@@ -386,7 +419,7 @@ module.exports = async (req, res) => {
 
   const html = frame({
     title, description, canonical, image, jsonLd,
-    body: placeBody(p, photos, sample, near),
+    body: placeBody(p, photos, sample, near, explore),
     bodyAttrs: ` data-place-id="${Number(p.id)}"`
   });
   send(res, 200, html, 'public, max-age=0, s-maxage=300, stale-while-revalidate=60');
