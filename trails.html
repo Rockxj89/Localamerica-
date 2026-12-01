@@ -153,8 +153,6 @@
   #navbar .nv-btns { display: flex; gap: 6px; }
   #navbar .tbtn { padding: 7px 11px; font-size: 14px; }
   #navbar .tbtn[hidden] { display: none; }
-  #plain-center { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 1000; background: rgba(17,17,17,.92); color: #60a5fa; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
-  body.navigating #plain-center { display: none; }
   body.navigating header, body.navigating #planbar, body.navigating .key, body.navigating #trip-btn, body.navigating #lay-btn { display: none; }
   body.planning #note { top: 200px; }
   .stop-ic { width: 24px; height: 24px; border-radius: 50%; background: #fb923c; border: 3px solid #111; color: #111; font: 700 12px/18px system-ui, sans-serif; text-align: center; box-sizing: border-box; box-shadow: 0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.6); }
@@ -217,7 +215,6 @@
 <div class="key"><span><i class="hwy"></i>Highway</span><span><i></i>Open to drive</span><span><i class="dirt"></i>Other roads</span><span><i class="topo"></i>Topo line</span><span><i class="land"></i>Public land</span><span><i class="pin"></i>Free Local America place</span><span class="k-trail"><i class="easy"></i>Easy trail</span><span class="k-trail"><i class="mod"></i>Moderate</span><span class="k-trail"><i class="hard"></i>Hard</span><span class="k-trail"><i class="unk"></i>Not rated</span></div>
 <div id="trip" role="dialog" aria-label="Trips" aria-hidden="true"><div class="grab"></div><div class="top"><h2 id="trip-title">Trips</h2><button class="close" type="button">Done</button></div><div id="trip-body"></div></div>
 <div id="planbar" hidden><div class="pb-top"><b id="pb-sum">Tap the map to add stops</b><button class="tbtn" id="pb-x" type="button">Close</button></div><div id="pb-modes"></div><button class="tbtn pri" id="pb-go" type="button" hidden>Start</button><div class="tbtns"><button class="tbtn" id="pb-undo" type="button">Undo</button><button class="tbtn" id="pb-clear" type="button">Clear</button><button class="tbtn" id="pb-share" type="button">Share</button><button class="tbtn" id="pb-save" type="button">Save</button></div><div class="pb-name" hidden><input id="pb-input" type="text" maxlength="80" placeholder="Name this route" aria-label="Route name"><button class="tbtn pri" id="pb-ok" type="button">Save</button></div><small>Tap a stop to take it out, or drag it to move it. Routes follow roads and trails in OpenStreetMap (routing by Local America’s own server).</small></div>
-<button class="tbtn" id="plain-center" type="button" hidden>Recenter</button>
 <div id="navbar" hidden><div class="nv-turn"><span id="nv-arrow" aria-hidden="true">↑</span><div><b id="nv-dist"></b><div id="nv-text">Starting…</div></div></div><div class="nv-row"><span id="nv-left"></span><span class="nv-btns"><button class="tbtn" id="nv-sound" type="button" aria-pressed="true">Sound on</button><button class="tbtn" id="nv-center" type="button" hidden>Recenter</button><button class="tbtn bad" id="nv-end" type="button">End</button></span></div></div>
 <div id="panel" role="dialog" aria-label="Map layers" aria-hidden="true"><div class="grab"></div><div class="top"><h2>Layers</h2><button class="close" type="button">Done</button></div><div id="panel-body"></div></div>
 <script>
@@ -683,27 +680,47 @@ const miles = (m) => (m < 0.1 ? 'under 0.1' : m < 10 ? m.toFixed(1) : Math.round
 
 // ---------- Where am I ----------
 let me = null, meMarker = null, followed = false;
-// Plain map: keeps the blue dot centered while followOn is true. Turned off when the user drags the map or jumps to a search result; the Recenter button turns it back on.
+// Plain map: keeps the blue dot centered while followOn is true. Turned off when the user drags the map or jumps to a search result; the blue dot button turns it back on.
 let followOn = false;
-const plainCenter = document.getElementById('plain-center');
-function stopFollow() { followOn = false; if (!nav && me) plainCenter.hidden = false; }
-function recenterPlain() { followOn = true; plainCenter.hidden = true; if (me) setView(me, Math.max(getZ(), 14), true); }
-plainCenter.addEventListener('click', recenterPlain);
+function stopFollow() { followOn = false; }
+function recenterPlain() { followOn = true; userBusy = false; if (me) setView(me, Math.max(getZ(), 14), true); }
+// While a finger is on the map, or it is zooming or being dragged, the map is left alone (no follow moves).
+let userBusy = false, busyTimer = 0, touching = 0;
+const busyOn = (e) => { if (e && e.originalEvent) { userBusy = true; clearTimeout(busyTimer); } };
+const busyOff = () => { clearTimeout(busyTimer); busyTimer = setTimeout(() => { if (!touching) userBusy = false; }, 800); };
+const box = map.getCanvasContainer();
+box.addEventListener('touchstart', (e) => { touching = e.touches.length; userBusy = true; clearTimeout(busyTimer); }, { passive: true });
+box.addEventListener('touchend', (e) => { touching = e.touches.length; if (!touching) busyOff(); }, { passive: true });
+box.addEventListener('touchcancel', () => { touching = 0; busyOff(); }, { passive: true });
+map.on('movestart', busyOn); map.on('zoomstart', busyOn);
+map.on('moveend', () => { if (userBusy && !touching) busyOff(); });
 // The blue dot glides from its last spot to each new GPS fix (about a second), instead of jumping.
-// While following, the map is moved to the dot on every frame so both move together.
+// Only the dot moves on each frame. The map moves once per new fix, in step with the glide, and not while you zoom or drag.
+// A big jump (over about 150 m, like a first fix after a tunnel) skips the glide.
 let dotNow = null, dotAnim = 0;
 function moveDot(target) {
-  if (!dotNow) { dotNow = { lng: target[0], lat: target[1] }; meMarker.setLngLat(target); return; }
   cancelAnimationFrame(dotAnim);
-  const from = dotNow, t0 = performance.now(), dur = 1000;
+  const far = !dotNow || dotDist([dotNow.lat, dotNow.lng], [target[1], target[0]]) > 150;
+  const follow = followOn && !nav && !userBusy;
+  if (far) {
+    dotNow = { lng: target[0], lat: target[1] }; meMarker.setLngLat(target);
+    if (follow) map.jumpTo({ center: target });
+    return;
+  }
+  const from = dotNow, t0 = performance.now(), dur = 900;
+  if (follow) map.easeTo({ center: target, duration: dur, easing: (t) => t });
   const step = (now) => {
     const k = Math.min(1, (now - t0) / dur);
     dotNow = { lng: from.lng + (target[0] - from.lng) * k, lat: from.lat + (target[1] - from.lat) * k };
     meMarker.setLngLat([dotNow.lng, dotNow.lat]);
-    if (followOn && !nav) map.jumpTo({ center: [dotNow.lng, dotNow.lat] });
     if (k < 1) dotAnim = requestAnimationFrame(step);
   };
   dotAnim = requestAnimationFrame(step);
+}
+function dotDist(a, b) {
+  const R = 6371000, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
 }
 function showMe(ll) {
   me = L.latLng(ll);
@@ -718,7 +735,7 @@ function startLocation(centerOnIt) {
     showMe([p.coords.latitude, p.coords.longitude]);
     if (!followed || centerOnIt) {
       followed = true; centerOnIt = false;
-      if (MISSOURI.contains(me)) { followOn = true; plainCenter.hidden = true; setView(me, Math.max(getZ(), 14), true); note(''); }
+      if (MISSOURI.contains(me)) { followOn = true; setView(me, Math.max(getZ(), 14), true); note(''); }
       else fallback("You're outside Missouri, where this map has trails. Here's Willow Springs.");
     }
   }, () => { if (!followed) { followed = true; fallback('Location is off, so here is Willow Springs. Tap the blue button to try again.'); } },
@@ -2432,7 +2449,7 @@ function navMove() {
     else if (n.metres <= soon && !nav.said[k]) { nav.said[k] = 'soon'; speak('In ' + navGeo.say(n.metres).replace(' ft', ' feet').replace(' mi', ' miles') + ', ' + n.step.soon); }
   }
   nvLeft.textContent = miles(left / 1609.34).replace(' mi', ' miles') + ' left';
-  if (!nav.free) map.easeTo({ center: lngLat(me), duration: 800 });
+  if (!nav.free && !userBusy) map.easeTo({ center: lngLat(me), duration: 800 });
 }
 goBtn.addEventListener('click', startNav);
 document.getElementById('nv-end').addEventListener('click', endNav);
@@ -2442,7 +2459,7 @@ nvSound.addEventListener('click', () => {
   if (!navSound) try { speechSynthesis.cancel(); } catch (e) { /* fine */ }
 });
 map.on('dragstart', (e) => { if (nav) { nav.free = true; nvCenter.hidden = false; } else if (e.originalEvent) stopFollow(); });
-const navRecenter = () => { if (nav) { nav.free = false; nvCenter.hidden = true; if (me) setView(me, Math.max(getZ(), 15), true); } };
+const navRecenter = () => { if (nav) { nav.free = false; userBusy = false; nvCenter.hidden = true; if (me) setView(me, Math.max(getZ(), 15), true); } };
 nvCenter.addEventListener('click', navRecenter);
 document.getElementById('me-btn').addEventListener('click', navRecenter);
 const findIn = document.getElementById('find-in'), findRes = document.getElementById('find-res');
