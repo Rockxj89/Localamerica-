@@ -292,6 +292,9 @@ const lineLL = (path) => path.map(xy);
 const HI_DPI = (window.devicePixelRatio || 1) >= 1.5;
 const EMPTY = () => ({ type: 'FeatureCollection', features: [] });
 const MSDIS = 'https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer/exportImage?f=image&format=jpgpng&bandIds=0,1,2&bboxSR=3857&imageSR=3857&size=512,512';
+// LiDAR bare-earth (Dec 2): USGS 3DEP laser elevation drawn as gray shading, trees stripped off, so old roads,
+// ponds, fence lines and home sites show. Free from USGS, all of Missouri.
+const LIDAR = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?f=image&format=jpgpng&bboxSR=3857&imageSR=3857&size=512,512&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade Gray"}');
 const CONTOURS = 'https://carto.nationalmap.gov/arcgis/rest/services/contours/MapServer/export?f=image&format=png32&transparent=true&bboxSR=3857&imageSR=3857&size=512,512';
 const OLD_TOPO = 'https://historical1.arcgis.com/arcgis/rest/services/USA_Historical_Topo_Maps/ImageServer/exportImage?f=image&format=jpg&bboxSR=3857&imageSR=3857&size=512,512&mosaicRule='
   + encodeURIComponent('{"mosaicMethod":"esriMosaicAttribute","sortField":"DateCurrent","sortValue":"1800","ascending":true,"where":"Map_Scale<=62500"}');
@@ -321,6 +324,9 @@ const SAT_CLOSE = { 'raster-saturation': ['interpolate', ['linear'], ['zoom'], 1
   'raster-brightness-max': ['interpolate', ['linear'], ['zoom'], 14, 1, 16, 0.92] };
 // Winter close-up photo (Nov 29, back by the owner's ask): fades in slowly from zoom 15 to 16.5 instead of
 // flipping at 16. Its gray-brown is warmed and given a little color, and the shadows lifted, so the change is gentle.
+// Third layer by zoom (Dec 2, owner's ask): summer photo far out, winter photo close, LiDAR closest. LiDAR fades in from
+// zoom 17 to 18, so the winter photo gets its own stretch (about 16.5 to 17) before the ground shape takes over.
+const LIDAR_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 17, 0, 18, 1], 'raster-contrast': 0.25, 'raster-brightness-max': 0.92 };
 const SHARP_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1], 'raster-saturation': 0.12, 'raster-contrast': 0.1,
   'raster-hue-rotate': 6, 'raster-brightness-min': 0.03, 'raster-brightness-max': 0.95 };
 // Dark road edges fade in from zoom 14 (full by 16), so roads don't bury the picture zoomed out
@@ -342,6 +348,7 @@ const style = {
     // statewide aerial photo (6 inch, about 0.15 m per pixel, flown with the leaves off in 2023 and 2024 by the state,
     // served free by MSDIS) fades in on top, so trails show under the trees. Outside Missouri it's see-through.
     sharp: { type: 'raster', tiles: [MSDIS + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 15, maxzoom: 19 },
+    lidar: { type: 'raster', tiles: [LIDAR + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 17, maxzoom: 19 },
     oldtopo: { type: 'raster', tiles: [OLD_TOPO + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 9, maxzoom: 17 },
     // Hill shading drawn by the map itself from elevation squares (Terrain Tiles on AWS: USGS 3DEP and others)
     dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
@@ -384,6 +391,7 @@ const style = {
     raster('satlow', 'satlow', Object.assign({ 'raster-fade-duration': 0 }, SAT_PAINT)),
     raster('sat', 'sat', SAT_CLOSE),
     raster('sharp', 'sharp', SHARP_PAINT, { minzoom: 15 }),
+    raster('lidar', 'lidar', LIDAR_PAINT, { minzoom: 17 }),
     raster('oldtopo', 'oldtopo', {}, { minzoom: 9, layout: NONE }),
     { id: 'shade', type: 'hillshade', source: 'dem', layout: NONE, paint: { 'hillshade-exaggeration': 0.5, 'hillshade-shadow-color': '#000', 'hillshade-highlight-color': 'rgba(255,255,255,.3)', 'hillshade-accent-color': '#000' } },
     raster('contour-a', 'contour-a', { 'raster-opacity': 0.8, 'raster-saturation': 0.15 }, { minzoom: 11, maxzoom: 15, layout: NONE }),
@@ -521,7 +529,7 @@ const PIN_OFFSET = [0, -21]; // the teardrop's tip sits on the spot
 const CREDITS = [
   'Map engine: <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre</a>',
   'Base map: USGS The National Map',
-  'Close-up aerial photo: State of Missouri 6-inch 2023-2024 (MSDIS); Topo lines: USGS 3DEP',
+  'Close-up aerial photo: State of Missouri 6-inch 2023-2024 (MSDIS); Closest-up ground shape: USGS 3DEP LiDAR; Topo lines: USGS 3DEP',
   'Roads: Forest Service; Public land: Forest Service and USGS PAD-US; © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
   'Names and heights: USGS GNIS, 3DEP; Trails: USDA Forest Service; Roads: © OpenStreetMap contributors',
 ];
@@ -759,7 +767,7 @@ document.getElementById('topo-btn').onclick = (e) => {
 };
 document.getElementById('sat-btn').onclick = (e) => {
   sat = !sat;
-  vis(['satlow', 'sat', 'sharp'], sat); vis('topo', !sat);
+  vis(['satlow', 'sat', 'sharp', 'lidar'], sat); vis('topo', !sat);
   map.setPaintProperty('bg', 'background-color', sat ? BG_SAT : BG_TOPO);
   // Light roads read on the photo; on the light plain map they turn dark gray
   [['road-high-main', '#f4f4f5', '#52525b'], ['road-high-all', '#f4f4f5', '#52525b'], ['road-low-main', '#e4e4e7', '#71717a'], ['road-low-all', '#e4e4e7', '#71717a'], ['dirt-line', '#e7e5e4', '#78716c']]
