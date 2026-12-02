@@ -298,7 +298,7 @@ const EMPTY = () => ({ type: 'FeatureCollection', features: [] });
 const MSDIS = 'https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer/exportImage?f=image&format=jpgpng&bandIds=0,1,2&bboxSR=3857&imageSR=3857&size=512,512';
 // LiDAR bare-earth (Dec 2): USGS 3DEP laser elevation drawn as multi-angle gray shading, trees stripped off, so old roads,
 // ponds, fence lines and home sites show. Free from USGS, all of Missouri.
-const LIDAR = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?f=image&format=jpgpng&bboxSR=3857&imageSR=3857&size=512,512&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade Multidirectional"}');
+const LIDAR = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?f=image&format=jpgpng&bboxSR=3857&imageSR=3857&size=512,512&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade","rasterFunctionArguments":{"HillshadeType":1,"ZFactor":3}}');
 const CONTOURS = 'https://carto.nationalmap.gov/arcgis/rest/services/contours/MapServer/export?f=image&format=png32&transparent=true&bboxSR=3857&imageSR=3857&size=512,512';
 const OLD_TOPO = 'https://historical1.arcgis.com/arcgis/rest/services/USA_Historical_Topo_Maps/ImageServer/exportImage?f=image&format=jpg&bboxSR=3857&imageSR=3857&size=512,512&mosaicRule='
   + encodeURIComponent('{"mosaicMethod":"esriMosaicAttribute","sortField":"DateCurrent","sortValue":"1800","ascending":true,"where":"Map_Scale<=62500"}');
@@ -331,8 +331,9 @@ const SAT_CLOSE = { 'raster-saturation': ['interpolate', ['linear'], ['zoom'], 1
 // LiDAR has its own button (Dec 2, owner's ask: as a zoom layer it only kinda worked). Off at start; zoomed in past 17
 // the map smoothly enlarges the zoom-17 picture.
 // Dec 2 (owner: "terrible"): lit from several angles instead of one, so cuts and roads show whichever way they run;
-// a little see-through over the satellite so you keep your bearings, and more contrast so it's crisp, not gray.
-const LIDAR_PAINT = { 'raster-resampling': 'linear', 'raster-opacity': 0.82, 'raster-contrast': 0.4, 'raster-brightness-min': 0.05, 'raster-brightness-max': 0.95 };
+// ground stretched 3x up and down so roads and cuts pop instead of washing out white (tested Dec 2);
+// a little see-through over the satellite so you keep your bearings.
+const LIDAR_PAINT = { 'raster-resampling': 'linear', 'raster-opacity': 0.82, 'raster-contrast': 0.15, 'raster-brightness-min': 0.05, 'raster-brightness-max': 0.95 };
 const SHARP_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1], 'raster-saturation': 0.12, 'raster-contrast': 0.1,
   'raster-hue-rotate': 6, 'raster-brightness-min': 0.03, 'raster-brightness-max': 0.95 };
 // Dark road edges fade in from zoom 14 (full by 16), so roads don't bury the picture zoomed out
