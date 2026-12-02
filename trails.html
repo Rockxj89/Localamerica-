@@ -64,6 +64,9 @@
   #sat-btn { bottom: calc(80px + env(safe-area-inset-bottom)); }
   #topo-btn { bottom: calc(146px + env(safe-area-inset-bottom)); }
   #topo-btn[aria-pressed="false"] { color: #a8a29e; }
+  /* LiDAR button (Dec 2): its own on/off, above Topo */
+  #lidar-btn { bottom: calc(212px + env(safe-area-inset-bottom)); }
+  #lidar-btn[aria-pressed="false"] { color: #a8a29e; }
   .me-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--me); border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(37,99,235,.35), 0 1px 4px rgba(0,0,0,.4); box-sizing: border-box; position: relative; }
   .me-dot::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; background: rgba(37,99,235,.25); animation: pulse 2s ease-out infinite; z-index: -1; }
   @keyframes pulse { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
@@ -76,7 +79,7 @@
   .pop .closed { color: #b91c1c; font-weight: 600; }
   .pop .small { color: var(--muted); font-size: 13px; margin-top: 6px; }
   .pop a.btn { display: inline-block; margin-top: 8px; background: #15803d; color: #fff; padding: 6px 12px; border-radius: 8px; text-decoration: none; font-weight: 600; }
-  #lay-btn { bottom: calc(212px + env(safe-area-inset-bottom)); }
+  #lay-btn { bottom: calc(278px + env(safe-area-inset-bottom)); }
   #lay-btn[aria-expanded="true"] { color: var(--gold); }
   /* Layers panel: slides up from the bottom */
   :is(#panel, #trip) { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1100; max-height: 72vh; overflow-y: auto; background: #111; color: var(--tan); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 18px rgba(0,0,0,.5); padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .22s ease; -webkit-overflow-scrolling: touch; }
@@ -118,7 +121,7 @@
   .place-ic { width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #1c1917;box-shadow:0 1px 4px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1; }
   .camp-ic { width:24px;height:24px;border-radius:6px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700; }
   /* Trip tools: route builder and your own pins */
-  #trip-btn { bottom: calc(278px + env(safe-area-inset-bottom)); }
+  #trip-btn { bottom: calc(344px + env(safe-area-inset-bottom)); }
   #trip-btn[aria-expanded="true"] { color: var(--gold); }
   .tbtns { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 4px; }
   .tbtn { border: 1px solid #57534e; background: #1c1917; color: var(--tan); border-radius: 10px; padding: 10px 14px; font-size: 15px; font-weight: 600; cursor: pointer; }
@@ -205,6 +208,7 @@
 <button id="north" type="button" aria-label="Turn the map back to north up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.5 17 20l-5-3.2L7 20 12 2.5Z" fill="#ef4444" stroke="#ef4444"/><path d="M12 16.8 7 20l5-17.5" fill="currentColor" stroke="currentColor"/></svg></button>
 <button class="fab" id="trip-btn" type="button" aria-label="Open trips" aria-expanded="false" aria-controls="trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.4" fill="currentColor"/><circle cx="18" cy="6" r="2.4" fill="currentColor"/><path d="M8 17c4-1 2-6 6-6s3-3 2.5-3.5"/></svg><span>Trips</span></button>
 <button class="fab" id="lay-btn" type="button" aria-label="Open layers" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="18" r="2" fill="currentColor"/></svg><span>Layers</span></button>
+<button class="fab" id="lidar-btn" type="button" aria-label="Show LiDAR ground shape" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19l6-9 4 5 3-4 7 8H2Z"/><path d="M5 5l2 2M12 3v3M19 5l-2 2"/></svg><span>LiDAR off</span></button>
 <button class="fab" id="topo-btn" type="button" aria-label="Show topo lines" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17c3-4 6-4 9-1s6 2 9-2"/><path d="M3 12c3-4 6-4 9-1s6 2 9-2"/><path d="M3 7c3-4 6-4 9-1s6 2 9-2"/></svg><span>Topo off</span></button>
 <button class="fab" id="sat-btn" type="button" aria-label="Switch to the plain map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg><span>Map</span></button>
 <button class="fab" id="me-btn" type="button" aria-label="Show where I am">
@@ -324,10 +328,10 @@ const SAT_CLOSE = { 'raster-saturation': ['interpolate', ['linear'], ['zoom'], 1
   'raster-brightness-max': ['interpolate', ['linear'], ['zoom'], 14, 1, 16, 0.92] };
 // Winter close-up photo (Nov 29, back by the owner's ask): fades in slowly from zoom 15 to 16.5 instead of
 // flipping at 16. Its gray-brown is warmed and given a little color, and the shadows lifted, so the change is gentle.
-// Third layer by zoom (Dec 2, owner's ask): summer photo far out, winter photo close, LiDAR closest. LiDAR fades in from
-// zoom 16.3 to 17 (moved sooner the same day: 17 to 18 was too far in to notice), right after the winter photo is full.
-const LIDAR_PAINT = { 'raster-resampling': 'linear', 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 16.3, 0, 17, 1], 'raster-contrast': 0.25, 'raster-brightness-max': 0.92 };
-const SHARP_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 15.8, 1], 'raster-saturation': 0.12, 'raster-contrast': 0.1,
+// LiDAR has its own button (Dec 2, owner's ask: as a zoom layer it only kinda worked). Off at start; zoomed in past 17
+// the map smoothly enlarges the zoom-17 picture.
+const LIDAR_PAINT = { 'raster-resampling': 'linear', 'raster-contrast': 0.25, 'raster-brightness-max': 0.92 };
+const SHARP_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16.5, 1], 'raster-saturation': 0.12, 'raster-contrast': 0.1,
   'raster-hue-rotate': 6, 'raster-brightness-min': 0.03, 'raster-brightness-max': 0.95 };
 // Dark road edges fade in from zoom 14 (full by 16), so roads don't bury the picture zoomed out
 const CASE_OP = ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.5];
@@ -350,7 +354,7 @@ const style = {
     sharp: { type: 'raster', tiles: [MSDIS + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 15, maxzoom: 19 },
     // maxzoom 17: the laser data is about 1 m per dot (coarser in places), so closer squares were just big gray blocks
     // (owner's phone, Dec 2). Past 17 the map smoothly enlarges the zoom-17 picture instead.
-    lidar: { type: 'raster', tiles: [LIDAR + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 16, maxzoom: 17 },
+    lidar: { type: 'raster', tiles: [LIDAR + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 10, maxzoom: 17 },
     oldtopo: { type: 'raster', tiles: [OLD_TOPO + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 9, maxzoom: 17 },
     // Hill shading drawn by the map itself from elevation squares (Terrain Tiles on AWS: USGS 3DEP and others)
     dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
@@ -393,7 +397,7 @@ const style = {
     raster('satlow', 'satlow', Object.assign({ 'raster-fade-duration': 0 }, SAT_PAINT)),
     raster('sat', 'sat', SAT_CLOSE),
     raster('sharp', 'sharp', SHARP_PAINT, { minzoom: 15 }),
-    raster('lidar', 'lidar', LIDAR_PAINT, { minzoom: 16.3 }),
+    raster('lidar', 'lidar', LIDAR_PAINT, { minzoom: 10, layout: NONE }),
     raster('oldtopo', 'oldtopo', {}, { minzoom: 9, layout: NONE }),
     { id: 'shade', type: 'hillshade', source: 'dem', layout: NONE, paint: { 'hillshade-exaggeration': 0.5, 'hillshade-shadow-color': '#000', 'hillshade-highlight-color': 'rgba(255,255,255,.3)', 'hillshade-accent-color': '#000' } },
     raster('contour-a', 'contour-a', { 'raster-opacity': 0.8, 'raster-saturation': 0.15 }, { minzoom: 11, maxzoom: 15, layout: NONE }),
@@ -767,9 +771,18 @@ document.getElementById('topo-btn').onclick = (e) => {
   e.currentTarget.setAttribute('aria-pressed', String(topoOn));
   e.currentTarget.ariaLabel = topoOn ? 'Hide topo lines' : 'Show topo lines';
 };
+let lidarOn = false;
+// LiDAR starts off every time; its button turns it on (satellite mode only, like Topo).
+document.getElementById('lidar-btn').onclick = (e) => {
+  lidarOn = !lidarOn;
+  vis('lidar', lidarOn);
+  e.currentTarget.querySelector('span').textContent = lidarOn ? 'LiDAR on' : 'LiDAR off';
+  e.currentTarget.setAttribute('aria-pressed', String(lidarOn));
+  e.currentTarget.ariaLabel = lidarOn ? 'Hide LiDAR ground shape' : 'Show LiDAR ground shape';
+};
 document.getElementById('sat-btn').onclick = (e) => {
   sat = !sat;
-  vis(['satlow', 'sat', 'sharp', 'lidar'], sat); vis('topo', !sat);
+  vis(['satlow', 'sat', 'sharp'], sat); vis('lidar', sat && lidarOn); vis('topo', !sat);
   map.setPaintProperty('bg', 'background-color', sat ? BG_SAT : BG_TOPO);
   // Light roads read on the photo; on the light plain map they turn dark gray
   [['road-high-main', '#f4f4f5', '#52525b'], ['road-high-all', '#f4f4f5', '#52525b'], ['road-low-main', '#e4e4e7', '#71717a'], ['road-low-all', '#e4e4e7', '#71717a'], ['dirt-line', '#e7e5e4', '#78716c']]
@@ -777,6 +790,7 @@ document.getElementById('sat-btn').onclick = (e) => {
   if (sat) { e.currentTarget.querySelector('span').textContent = 'Map'; e.currentTarget.ariaLabel = 'Switch to the plain map'; }
   else { e.currentTarget.querySelector('span').textContent = 'Satellite'; e.currentTarget.ariaLabel = 'Switch to satellite'; }
   document.getElementById('topo-btn').style.display = sat ? '' : 'none';
+  document.getElementById('lidar-btn').style.display = sat ? '' : 'none';
 };
 
 // ---------- Places (pins) ----------
