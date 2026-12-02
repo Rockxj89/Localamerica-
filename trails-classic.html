@@ -74,6 +74,9 @@
   #sat-btn { bottom: calc(80px + env(safe-area-inset-bottom)); }
   #topo-btn { bottom: calc(146px + env(safe-area-inset-bottom)); }
   #topo-btn[aria-pressed="false"] { color: #a8a29e; }
+  /* LiDAR button (Dec 2): its own on/off, above Topo */
+  #lidar-btn { bottom: calc(212px + env(safe-area-inset-bottom)); }
+  #lidar-btn[aria-pressed="false"] { color: #a8a29e; }
   /* Place names drawn by us over the satellite photo */
   .lbl { color: #fff; font-weight: 600; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; pointer-events: none; transform: translate(-50%, -50%); position: absolute; text-align: center; line-height: 1.15; }
   .lbl.peak { font-size: 12px; }
@@ -100,7 +103,7 @@
   .pop .closed { color: #b91c1c; font-weight: 600; }
   .pop .small { color: var(--muted); font-size: 13px; margin-top: 6px; }
   .pop a.btn { display: inline-block; margin-top: 8px; background: #15803d; color: #fff; padding: 6px 12px; border-radius: 8px; text-decoration: none; font-weight: 600; }
-  #lay-btn { bottom: calc(212px + env(safe-area-inset-bottom)); }
+  #lay-btn { bottom: calc(278px + env(safe-area-inset-bottom)); }
   #lay-btn[aria-expanded="true"] { color: var(--gold); }
   /* Layers panel: slides up from the bottom */
   :is(#panel, #trip) { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1100; max-height: 72vh; overflow-y: auto; background: #111; color: var(--tan); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 18px rgba(0,0,0,.5); padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .22s ease; -webkit-overflow-scrolling: touch; }
@@ -149,7 +152,7 @@
   .place-ic { width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #1c1917;box-shadow:0 1px 4px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1; }
   .camp-ic { width:24px;height:24px;border-radius:6px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700; }
   /* Trip tools: route builder and your own pins */
-  #trip-btn { bottom: calc(278px + env(safe-area-inset-bottom)); }
+  #trip-btn { bottom: calc(344px + env(safe-area-inset-bottom)); }
   #trip-btn[aria-expanded="true"] { color: var(--gold); }
   .tbtns { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 4px; }
   .tbtn { border: 1px solid #57534e; background: #1c1917; color: var(--tan); border-radius: 10px; padding: 10px 14px; font-size: 15px; font-weight: 600; cursor: pointer; }
@@ -210,6 +213,7 @@
 <div id="map"></div>
 <button class="fab" id="trip-btn" type="button" aria-label="Open trips" aria-expanded="false" aria-controls="trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.4" fill="currentColor"/><circle cx="18" cy="6" r="2.4" fill="currentColor"/><path d="M8 17c4-1 2-6 6-6s3-3 2.5-3.5"/></svg><span>Trips</span></button>
 <button class="fab" id="lay-btn" type="button" aria-label="Open layers" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="7" cy="18" r="2" fill="currentColor"/></svg><span>Layers</span></button>
+<button class="fab" id="lidar-btn" type="button" aria-label="Show LiDAR ground shape" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19l6-9 4 5 3-4 7 8H2Z"/><path d="M5 5l2 2M12 3v3M19 5l-2 2"/></svg><span>LiDAR off</span></button>
 <button class="fab" id="topo-btn" type="button" aria-label="Show topo lines" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17c3-4 6-4 9-1s6 2 9-2"/><path d="M3 12c3-4 6-4 9-1s6 2 9-2"/><path d="M3 7c3-4 6-4 9-1s6 2 9-2"/></svg><span>Topo off</span></button>
 <button class="fab" id="sat-btn" type="button" aria-label="Switch to the plain map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg><span>Map</span></button>
 <button class="fab" id="me-btn" type="button" aria-label="Show where I am">
@@ -380,10 +384,9 @@ const ArcExport = L.TileLayer.extend({
 const sharp = new ArcExport('', { minZoom: 16, maxNativeZoom: 19, maxZoom: 19, zIndex: 2, tileSize: 256, keepBuffer: 4, edgeBuffer: 1, updateWhenZooming: false, crossOrigin: true, className: 'sat' });
 sharp._base = 'https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer/exportImage?f=image&format=jpgpng&bandIds=0,1,2&bboxSR=3857&imageSR=3857&size=512,512';
 sharp.addTo(map);
-// LiDAR ground shape (Dec 2): from zoom 17, on top of the winter photo. USGS 3DEP, trees stripped off.
-const lidar = new ArcExport('', { minZoom: 17, maxNativeZoom: 17, maxZoom: 19, zIndex: 3, tileSize: 256, keepBuffer: 4, edgeBuffer: 1, updateWhenZooming: false, crossOrigin: true });
+// LiDAR ground shape (Dec 2): its own button, off at start, on top of the winter photo. USGS 3DEP, trees stripped off.
+const lidar = new ArcExport('', { minZoom: 10, maxNativeZoom: 17, maxZoom: 19, zIndex: 3, tileSize: 256, keepBuffer: 4, edgeBuffer: 1, updateWhenZooming: false, crossOrigin: true });
 lidar._base = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?f=image&format=jpgpng&bboxSR=3857&imageSR=3857&size=512,512&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade Gray"}');
-lidar.addTo(map);
 const contours = new ArcExport('', { minZoom: 11, maxZoom: 19, zIndex: 5, className: 'contours', keepBuffer: 4, updateWhenZooming: false, updateWhenIdle: true, crossOrigin: true });
 contours._base = 'https://carto.nationalmap.gov/arcgis/rest/services/contours/MapServer/export?f=image&format=png32&transparent=true&bboxSR=3857&imageSR=3857&size=512,512';
 // Zoomed out: only the bold every-5th lines, no numbers. From zoom 15: heights you can read. Close up (16+): every line.
@@ -445,6 +448,14 @@ document.getElementById('me-btn').onclick = () => {
 };
 let sat = true;
 let topoOn = false;
+let lidarOn = false;
+document.getElementById('lidar-btn').onclick = (e) => {
+  lidarOn = !lidarOn;
+  if (lidarOn) lidar.addTo(map); else map.removeLayer(lidar);
+  e.currentTarget.querySelector('span').textContent = lidarOn ? 'LiDAR on' : 'LiDAR off';
+  e.currentTarget.setAttribute('aria-pressed', String(lidarOn));
+  e.currentTarget.ariaLabel = lidarOn ? 'Hide LiDAR ground shape' : 'Show LiDAR ground shape';
+};
 document.getElementById('topo-btn').onclick = (e) => {
   topoOn = !topoOn;
   if (topoOn) contours.addTo(map); else map.removeLayer(contours);
@@ -454,9 +465,10 @@ document.getElementById('topo-btn').onclick = (e) => {
 };
 document.getElementById('sat-btn').onclick = (e) => {
   sat = !sat;
-  if (sat) { map.removeLayer(topo); backstop.addTo(map); imagery.addTo(map); sharp.addTo(map); lidar.addTo(map); if (topoOn) contours.addTo(map); e.currentTarget.querySelector('span').textContent = 'Map'; e.currentTarget.ariaLabel = 'Switch to the plain map'; }
+  if (sat) { map.removeLayer(topo); backstop.addTo(map); imagery.addTo(map); sharp.addTo(map); if (lidarOn) lidar.addTo(map); if (topoOn) contours.addTo(map); e.currentTarget.querySelector('span').textContent = 'Map'; e.currentTarget.ariaLabel = 'Switch to the plain map'; }
   else { map.removeLayer(backstop); map.removeLayer(imagery); map.removeLayer(sharp); map.removeLayer(lidar); map.removeLayer(contours); topo.addTo(map); e.currentTarget.querySelector('span').textContent = 'Satellite'; e.currentTarget.ariaLabel = 'Switch to satellite'; }
   document.getElementById('topo-btn').style.display = sat ? '' : 'none';
+  document.getElementById('lidar-btn').style.display = sat ? '' : 'none';
 };
 
 // ---------- Places (pins) ----------
