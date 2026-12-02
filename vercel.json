@@ -27,10 +27,6 @@
     {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
-    },
-    {
-      "source": "/trails-data/:path*",
-      "destination": "https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/:path*"
     }
   ],
   "functions": {

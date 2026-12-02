@@ -4,7 +4,7 @@
 
 # Big files kept off Vercel's saved copies (Dec 2, 2026). The trails map's
 # .bin files and coverage picture are served from the Cloudflare bucket
-# localamerica-videos (folder trails-data/) through the rewrite in vercel.json.
+# localamerica-videos (folder trails-data/); the trails pages load them from there.
 # After rebuilding one of these files, upload it to that bucket too.
 /trails-data/*.bin
 /trails-data/*.png

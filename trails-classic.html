@@ -569,7 +569,7 @@ function drawLand(j) {
   });
 }
 // Exact squares: same file layout as the dirt roads (10-digit header length, header JSON, then gzip pieces)
-const LAND_FILE = '/trails-data/public-land-mo.bin?v=1'; // change v when the file is rebuilt
+const LAND_FILE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/public-land-mo.bin?v=1'; // change v when the file is rebuilt
 let landIdx = null, landStart = 0, landIdxP = null, landFailed = false, landWhole = null;
 const landAsked = new Set(), landAreas = new Map();
 async function landRange(from, to) {
@@ -810,7 +810,7 @@ function drawFs() {
 //   roads-mo-main.bin: highways only, simplified, for zoomed out (zoom 8-11)
 //   roads-mo-all.bin: every paved road, town streets too, full detail (zoom 12 and closer)
 // Dirt and gravel roads stay in their own file (dirt-roads-mo.bin).
-const ROAD_FILES = { main: '/trails-data/roads-mo-main.bin?v=1', all: '/trails-data/roads-mo-all.bin?v=1' };
+const ROAD_FILES = { main: 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/roads-mo-main.bin?v=1', all: 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/roads-mo-all.bin?v=1' };
 const roadFile = { main: null, all: null };
 const roadCells = new Map(); // "set|i_j|width" -> { set, cas: [], low: [], high: [], shields: [] } or a promise while loading
 const roadBytes = new Map(); // downloaded squares (still packed, so they stay small), kept so panning back needs no new download
@@ -976,7 +976,7 @@ const labelLayer = L.layerGroup().addTo(map);
 // Rows: [kind, name, lng, lat]; kind T incorporated town, t other town, p peak, v hollow, r ridge, g gap
 let namesP = null;
 function placeNames() {
-  if (!namesP) namesP = fetch('/trails-data/names-mo.bin?v=1').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+  if (!namesP) namesP = fetch('https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/names-mo.bin?v=1').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
     .then((b) => gunzipJson(new Uint8Array(b))).catch(() => { namesP = null; return []; });
   return namesP;
 }
@@ -1169,7 +1169,7 @@ function drawFsTrails(j, cell) {
 // OpenStreetMap paths for all of Missouri live in one file on our own site (trails-data/paths-mo.bin),
 // cut into 0.25 degree squares like the dirt road file, so the phone reads only the squares on screen.
 // Each row: [kind, miles, name, coordinates, id, surface]
-const PATHS_FILE = '/trails-data/paths-mo.bin';
+const PATHS_FILE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/paths-mo.bin';
 let pathsIdxP = null, pathsWhole = null;
 async function pathRange(from, to) {
   if (pathsWhole) return pathsWhole.slice(from, to + 1);
@@ -1394,7 +1394,7 @@ toggle(layerSec, 'night', 'Dark skies', 'Night lights from NASA. The darker the 
 // Made from the FCC's H3 hexagon file into one picture of Missouri (trails-data/cell-4g-mo.png, about 140 m per pixel).
 // Red = no carrier reports 4G there. Orange = 4G only outdoors standing still, not in a moving vehicle. Clear = 4G in a vehicle.
 map.createPane('cellPane'); map.getPane('cellPane').style.zIndex = 340; map.getPane('cellPane').style.pointerEvents = 'none';
-const cellCov = L.imageOverlay('/trails-data/cell-4g-mo.png?v=1', [[35.99, -95.78], [40.62, -89.09]], {
+const cellCov = L.imageOverlay('https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/cell-4g-mo.png?v=1', [[35.99, -95.78], [40.62, -89.09]], {
   pane: 'cellPane', opacity: 0.5, interactive: false, attribution: 'Cell coverage: FCC National Broadband Map, Jun 2026'
 });
 toggle(layerSec, 'cell', 'Cell coverage', 'Red: no 4G. Orange: 4G only standing still outside, not while driving. All carriers, as they report it to the FCC.', (v) => { if (v) cellCov.addTo(map); else cellCov.remove(); });
@@ -1425,7 +1425,7 @@ map.attributionControl.addAttribution('Camping: USDA Forest Service');
 // ---------- Places: river accesses, campgrounds, gas, food, stores, springs, waterfalls, caves, cemeteries, old towns, old mines ----------
 // Most places live in one file on our own site (trails-data/places-mo.bin), cut into 0.25 degree squares like the paths file.
 // Each row: [kind, name, lng, lat, extra]. MDC areas come from the MDC list (whole state) and old mines from USGS (by square).
-const PLACES_FILE = '/trails-data/places-mo.bin?v=4'; // change v when the file is rebuilt
+const PLACES_FILE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/places-mo.bin?v=4'; // change v when the file is rebuilt
 const PK = {
   mdc: { ic: '🛶', title: 'River accesses & conservation areas', sub: 'Boat ramps, river accesses and conservation areas from MDC.', z: 9 },
   camp: { ic: '⛺', title: 'Campgrounds', sub: 'Campgrounds and RV parks, public and private. OpenStreetMap and Overture.', z: 10, name: 'Campground' },
@@ -2271,7 +2271,7 @@ const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-
 const TOWN_KIND = { T: 'Town', t: 'Community', p: 'Peak', v: 'Hollow', r: 'Ridge', g: 'Gap' };
 // Road names for search (OpenStreetMap): highways, lettered routes, county roads and gravel or dirt roads, one spot every few miles.
 // Town streets are in their own file (streets-mo.bin, below). Rows: [name, kind, x0, y0, dx, dy, ...] in 1/10000 degrees.
-const ROADNAMES_FILE = '/trails-data/roadnames-mo.bin?v=1';
+const ROADNAMES_FILE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/roadnames-mo.bin?v=1';
 const ROAD_SUB = ['Interstate', 'US highway', 'State highway', 'Freeway', 'Paved road', 'Road', 'Gravel road', 'Gravel or dirt road', 'Dirt road', 'Dirt track', 'Street'];
 // What people call a road, so "95", "hwy 95", "highway 95" or "route ad" all find it (already folded)
 function roadNames(n) {
@@ -2323,7 +2323,7 @@ function fsSearchRows() {
 let searchTowns = [], roadRows = [], roadsAsk = null;
 // Town streets (OpenStreetMap) live in their own file in half-degree squares. Search reads only the squares around you,
 // or around the middle of the map, so a phone never downloads every street in the state (a few KB in the country, more in a city).
-const STREETS_FILE = '/trails-data/streets-mo.bin?v=1', STREET_TILE = 0.5;
+const STREETS_FILE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/trails-data/streets-mo.bin?v=1', STREET_TILE = 0.5;
 // words that only say what kind of street it is, or which end of town, so "main street" also finds East Main Avenue
 const ST_TYPE = new Set(['street', 'st', 'avenue', 'ave', 'av', 'drive', 'dr', 'lane', 'ln', 'road', 'rd', 'boulevard', 'blvd', 'court', 'ct', 'place', 'pl', 'way', 'parkway', 'pkwy', 'circle', 'cir', 'terrace', 'ter', 'trail', 'trl', 'highway', 'hwy', 'plaza', 'square', 'sq']);
 const ST_DIR = new Set(['north', 'south', 'east', 'west', 'n', 's', 'e', 'w', 'northeast', 'northwest', 'southeast', 'southwest', 'ne', 'nw', 'se', 'sw']);
