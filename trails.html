@@ -326,7 +326,7 @@ const SAT_CLOSE = { 'raster-saturation': ['interpolate', ['linear'], ['zoom'], 1
 // flipping at 16. Its gray-brown is warmed and given a little color, and the shadows lifted, so the change is gentle.
 // Third layer by zoom (Dec 2, owner's ask): summer photo far out, winter photo close, LiDAR closest. LiDAR fades in from
 // zoom 16.3 to 17 (moved sooner the same day: 17 to 18 was too far in to notice), right after the winter photo is full.
-const LIDAR_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 16.3, 0, 17, 1], 'raster-contrast': 0.25, 'raster-brightness-max': 0.92 };
+const LIDAR_PAINT = { 'raster-resampling': 'linear', 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 16.3, 0, 17, 1], 'raster-contrast': 0.25, 'raster-brightness-max': 0.92 };
 const SHARP_PAINT = { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 15.8, 1], 'raster-saturation': 0.12, 'raster-contrast': 0.1,
   'raster-hue-rotate': 6, 'raster-brightness-min': 0.03, 'raster-brightness-max': 0.95 };
 // Dark road edges fade in from zoom 14 (full by 16), so roads don't bury the picture zoomed out
@@ -348,7 +348,9 @@ const style = {
     // statewide aerial photo (6 inch, about 0.15 m per pixel, flown with the leaves off in 2023 and 2024 by the state,
     // served free by MSDIS) fades in on top, so trails show under the trees. Outside Missouri it's see-through.
     sharp: { type: 'raster', tiles: [MSDIS + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 15, maxzoom: 19 },
-    lidar: { type: 'raster', tiles: [LIDAR + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 16, maxzoom: 19 },
+    // maxzoom 17: the laser data is about 1 m per dot (coarser in places), so closer squares were just big gray blocks
+    // (owner's phone, Dec 2). Past 17 the map smoothly enlarges the zoom-17 picture instead.
+    lidar: { type: 'raster', tiles: [LIDAR + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 16, maxzoom: 17 },
     oldtopo: { type: 'raster', tiles: [OLD_TOPO + '&bbox={bbox-epsg-3857}'], tileSize: 256, minzoom: 9, maxzoom: 17 },
     // Hill shading drawn by the map itself from elevation squares (Terrain Tiles on AWS: USGS 3DEP and others)
     dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15 },
