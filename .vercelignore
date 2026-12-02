@@ -1,3 +1,16 @@
 # Not part of the website: the automatic tests and their GitHub workflow
 /tests
 /.github
+
+# Big files kept off Vercel's saved copies (Dec 2, 2026). The trails map's
+# .bin files and coverage picture are served from the Cloudflare bucket
+# localamerica-videos (folder trails-data/) through the rewrite in vercel.json.
+# After rebuilding one of these files, upload it to that bucket too.
+/trails-data/*.bin
+/trails-data/*.png
+# Photo Reels: already in the Cloudflare bucket (folder photo-reels/); the site never used them.
+/photo-reels
+# One-time photo files, already loaded into the database; the site never uses them.
+/trail-*-nov22.jpg
+/dead-end-1*-photo*.jpg
+/mud-hole-11-topo*.jpg
