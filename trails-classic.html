@@ -380,8 +380,8 @@ const ArcExport = L.TileLayer.extend({
 const sharp = new ArcExport('', { minZoom: 16, maxNativeZoom: 19, maxZoom: 19, zIndex: 2, tileSize: 256, keepBuffer: 4, edgeBuffer: 1, updateWhenZooming: false, crossOrigin: true, className: 'sat' });
 sharp._base = 'https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer/exportImage?f=image&format=jpgpng&bandIds=0,1,2&bboxSR=3857&imageSR=3857&size=512,512';
 sharp.addTo(map);
-// LiDAR ground shape (Dec 2): closest zoom only (18+), on top of the winter photo. USGS 3DEP, trees stripped off.
-const lidar = new ArcExport('', { minZoom: 18, maxNativeZoom: 19, maxZoom: 19, zIndex: 3, tileSize: 256, keepBuffer: 4, edgeBuffer: 1, updateWhenZooming: false, crossOrigin: true });
+// LiDAR ground shape (Dec 2): from zoom 17, on top of the winter photo. USGS 3DEP, trees stripped off.
+const lidar = new ArcExport('', { minZoom: 17, maxNativeZoom: 19, maxZoom: 19, zIndex: 3, tileSize: 256, keepBuffer: 4, edgeBuffer: 1, updateWhenZooming: false, crossOrigin: true });
 lidar._base = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?f=image&format=jpgpng&bboxSR=3857&imageSR=3857&size=512,512&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade Gray"}');
 lidar.addTo(map);
 const contours = new ArcExport('', { minZoom: 11, maxZoom: 19, zIndex: 5, className: 'contours', keepBuffer: 4, updateWhenZooming: false, updateWhenIdle: true, crossOrigin: true });
