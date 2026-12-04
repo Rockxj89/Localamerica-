@@ -68,7 +68,7 @@ test('no cave places and no cave words in the public data', () => {
 
 test("the public can't read private tables or use owner tools", async () => {
   const tables = ['poi_locations', 'poi_location_photos', 'poi_customer_access', 'poi_pin_inbox', 'poi_traffic_events',
-    'poi_card_maker_cards', 'poi_admins', 'poi_owner_browsers', 'post_images', 'post_image_tokens', 'post_image_settings'];
+    'poi_card_maker_cards', 'poi_admins', 'poi_owner_browsers', 'post_images', 'post_image_tokens', 'post_image_settings', 'poi_clarity_daily', 'poi_clarity_settings'];
   const open = [];
   for (const t of tables) {
     const res = await get(`${S.SUPABASE_URL}/rest/v1/${t}?select=*&limit=1`, { headers: { apikey: S.SUPABASE_KEY, Authorization: `Bearer ${S.SUPABASE_KEY}` } });
@@ -165,4 +165,14 @@ test('category pages, the old /caves link and the link preview', async () => {
 test('the weekly Bing ping refuses anyone without its lock', async () => {
   const res = await get(`${BASE}/api/indexnow`);
   assert.equal(res.status, 401);
+});
+
+test('the daily Clarity copy refuses anyone without its lock', async () => {
+  const res = await get(`${BASE}/api/clarity`);
+  assert.equal(res.status, 401);
+  const save = await get(`${S.SUPABASE_URL}/rest/v1/rpc/clarity_save`, {
+    method: 'POST', headers: { apikey: S.SUPABASE_KEY, Authorization: `Bearer ${S.SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_key: 'not-the-key-not-the-key', p_kind: 'total', p_data: {} })
+  });
+  assert.ok(save.status >= 400, 'anyone could save Clarity numbers');
 });

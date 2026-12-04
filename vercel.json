@@ -41,6 +41,10 @@
     {
       "path": "/api/indexnow",
       "schedule": "0 16 * * 1"
+    },
+    {
+      "path": "/api/clarity",
+      "schedule": "17 11 * * *"
     }
   ],
   "images": {
