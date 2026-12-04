@@ -50,7 +50,7 @@ module.exports = async (req, res) => {
   if (!token || saveKey.length < 16) return reply(res, 500, { ok: false, step: 'settings missing' });
 
   const only = new URL(req.url, 'https://x').searchParams.get('only');
-  const kinds = only ? [only].filter((k) => k in KINDS) : Object.keys(KINDS);
+  const kinds = only ? [only].filter((k) => Object.hasOwn(KINDS, k)) : Object.keys(KINDS);
   if (!kinds.length) return reply(res, 400, { ok: false, step: 'unknown kind' });
 
   const saved = [];
