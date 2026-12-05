@@ -1,5 +1,6 @@
 // pin-review: the owner's private Pins page uses this to see emailed pins and approve or reject them.
-// Only the owner can use it (same check as the Traffic page: is_traffic_admin()).
+// Only the owner can use it (same check as the Traffic page: is_traffic_admin()), or Claude's pin helper
+// skill with a database-minted token, after the owner says yes in chat (Dec 5, 2026).
 // Approving copies the pin into the app as a Paid place with its photos. Nothing else is changed.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -84,6 +85,11 @@ function cleanNotes(notes: string | null): string {
 // Facebook captions), so they can't hold coordinates or web/map links.
 const LEAKY = /-?\d{2,3}\.\d{3,}\s*[,;\s]\s*-?\d{2,3}\.\d{3,}|https?:\/\/|www\.|maps\.|onx/i;
 
+async function sha256Hex(s: string) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function miles(a: number, b: number, c: number, d: number) {
   const r = (x: number) => x * Math.PI / 180;
   const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2;
@@ -114,15 +120,25 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("no", { status: 405, headers: h });
   const json = (b: unknown, status = 200) => Response.json(b, { status, headers: h });
 
-  // Owner check, with the caller's own sign-in
-  const auth = req.headers.get("authorization") || "";
-  const userSb = createClient(URL_, ANON, { global: { headers: { Authorization: auth } } });
-  const { data: isAdmin, error: adminErr } = await userSb.rpc("is_traffic_admin");
-  if (adminErr || isAdmin !== true) return json({ ok: false, error: "not_allowed" }, 403);
-
   const admin = createClient(URL_, SERVICE);
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
+
+  // Who may use this: the owner signed in on the Pins page, or Claude's pin helper with a token minted
+  // only from the database (select public.mint_pin_review_token(); 1 hour, 40 uses, hash stored).
+  // Claude approves a pin only after the owner says yes to that place in chat.
+  let allowed = false;
+  const token = typeof body.token === "string" ? body.token : "";
+  if (/^[0-9a-f]{48}$/.test(token)) {
+    const { data: ok } = await admin.rpc("use_pin_review_token", { p_hash: await sha256Hex(token) });
+    allowed = ok === true;
+  } else if (!token) {
+    const auth = req.headers.get("authorization") || "";
+    const userSb = createClient(URL_, ANON, { global: { headers: { Authorization: auth } } });
+    const { data: isAdmin, error: adminErr } = await userSb.rpc("is_traffic_admin");
+    allowed = !adminErr && isAdmin === true;
+  }
+  if (!allowed) return json({ ok: false, error: "not_allowed" }, 403);
   const action = String(body.action || "list");
 
   if (action === "list") {
