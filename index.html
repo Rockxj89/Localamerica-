@@ -919,11 +919,12 @@ function locMessage(idleText) {
   return idleText;
 }
 
-// Logo with its dark background removed, the same way the Glide guide draws it
-function logoSvg(matrix) {
+// Logo with its dark background removed, the same way the Glide guide draws it.
+// size: Home passes a smaller size so places show on a phone's first screen.
+function logoSvg(matrix, size = 'max-w-[38rem]') {
   return `
   <header class="-mx-4 flex justify-center pt-2 sm:mx-0">
-    <svg viewBox="100 100 800 800" class="aspect-square w-full max-w-[38rem] contrast-150 brightness-90" role="img" aria-label="Local America logo">
+    <svg viewBox="100 100 800 800" class="aspect-square w-full ${size} contrast-150 brightness-90" role="img" aria-label="Local America logo">
       <defs>
         <filter id="logo-bg-off" color-interpolation-filters="sRGB">
           <feColorMatrix type="matrix" values="${matrix}"/>
@@ -1040,7 +1041,7 @@ function viewHome() {
   return `
   <div class="space-y-10">
     <div class="space-y-6">
-      ${logoSvg('0 0 0 0 0.106 0 0 0 0 0.137 0 0 0 0 0.118 6 6 6 0 -4.2')}
+      ${logoSvg('0 0 0 0 0.106 0 0 0 0 0.137 0 0 0 0 0.118 6 6 6 0 -4.2', 'max-w-[15rem] sm:max-w-[22rem] md:max-w-[30rem]')}
       <h1 class="text-center font-display text-[length:var(--fs-display)] font-bold leading-[1.05] tracking-[-0.025em] text-primary">The Ozarks</h1>
       <p class="mx-auto max-w-md text-center t-sm text-secondary">All locations are situated on public land and are fully accessible to the general public.</p>
     </div>
