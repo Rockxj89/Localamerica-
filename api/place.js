@@ -96,6 +96,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="/pixel.js"></script>
 <script src="/clarity.js"></script>
+<script src="/flag.js" defer></script>
 <script>
   tailwind.config = { theme: { extend: {
     fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'], display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'] },
@@ -163,6 +164,15 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
   .mini-logo.press:active { transform: translateX(-50%) scale(.96); }
   .mini-logo svg { width: 100%; height: 100%; }
   @media (min-width: 768px) { .mini-logo { width: 160px; height: 160px; } }
+  /* Waving flag (flag.js draws it); the still flag above is only the fallback */
+  canvas[data-flag] { background: none !important; }
+  canvas.hero-flag { width: 100%; }
+  .page-flag { display: none; position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 19 / 10; pointer-events: none; z-index: 0; opacity: .62;
+    -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%); mask-image: linear-gradient(to bottom, #000 25%, transparent 100%); }
+  #app.flag-live .page-flag { display: block; }
+  #app.flag-live::before { display: none; }
+  #app.is-home .page-flag { display: none; }
+  @media (min-width: 768px) { .page-flag { left: 50%; width: min(100%, 620px); transform: translateX(-50%); } }
   h1, h2, h3 { text-wrap: balance; } p { text-wrap: pretty; }
   @media (min-width: 768px) {
     :root { --flag-clear: 230px; }
@@ -177,6 +187,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 </head>
 <body class="font-sans"${bodyAttrs}>
 <div id="app" class="flag-bg big-text">
+  <canvas class="page-flag" data-flag aria-hidden="true"></canvas>
   <a href="/" class="mini-logo press" aria-label="Local America home">
     <svg viewBox="100 100 800 800" aria-hidden="true">
       <defs>
