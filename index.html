@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="google-site-verification" content="7ax97-mgBr8qNXpk-3MPKCcpGB_DffqGYg9TBBsI-Lg" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7f9fa">
+<meta name="theme-color" content="#0C140F">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Local America</title>
 <meta name="description" content="Local America helps you find public-land spots in the Mark Twain National Forest: campsites, swimming holes, scenic views and more. Browse photos and descriptions, and find the 5 places closest to you.">
@@ -40,25 +40,25 @@
       sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       display: ['Fraunces', 'ui-serif', 'Georgia', 'serif']
     },
-    borderRadius: { card: '20px', tile: '16px' },
+    borderRadius: { card: '24px', tile: '20px' },
     boxShadow: {
-      ring: '0 0 0 1px rgb(27 35 30 / .08)',
-      card: '0 0 0 1px rgb(27 35 30 / .06), 0 1px 2px rgb(27 35 30 / .05), 0 4px 12px rgb(27 35 30 / .05)',
-      lift: '0 0 0 1px rgb(27 35 30 / .06), 0 2px 4px rgb(27 35 30 / .06), 0 12px 28px rgb(27 35 30 / .10)',
-      float: '0 0 0 1px rgb(27 35 30 / .06), 0 8px 24px rgb(27 35 30 / .12), 0 24px 56px rgb(27 35 30 / .14)',
+      ring: '0 0 0 1px rgb(255 255 255 / .07)',
+      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
+      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
+      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
       btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
     },
     colors: {
-      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#166534', warn: '#F5A524',
-      primary: '#1E4A2E', secondary: '#3E5A47', tertiary: '#566B5C',
-      page: '#f7f9fa', raised: '#FFFFFF', inset: '#EDF1EA',
-      line: '#D3DBD0', lineweak: '#E3E9E0', linestrong: '#AFBBAD',
-      okweak: '#E3F0E4', okink: '#1D5B2E',
-      infoweak: '#E2EDF3', infoink: '#1F4B66',
-      warnweak: '#F5EDD7', warnink: '#6A4A0E',
-      errweak: '#F6E2DF', errink: '#8A2A20',
+      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
+      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
+      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
+      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
+      okweak: '#14301F', okink: '#86D9A2',
+      infoweak: '#13283A', infoink: '#96C7EE',
+      warnweak: '#2E2614', warnink: '#EBC57F',
+      errweak: '#3A1A17', errink: '#F58C7F',
       // Colored words for the access and road labels (no highlighted background)
-      freeblue: '#1D5FA8', paidgreen: '#15803D', roadred: '#C0271C',
+      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466',
       actionblue: '#1D5FA8', actionbluehover: '#174D8A'
     }
   } } };
@@ -67,41 +67,32 @@
   :root {
     --ease-out: cubic-bezier(.2, .8, .2, 1);
     --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 400ms;
-    --shadow-lift: 0 0 0 1px rgb(27 35 30 / .06), 0 2px 4px rgb(27 35 30 / .06), 0 12px 28px rgb(27 35 30 / .10);
+    --shadow-lift: 0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5);
     --fs-display: clamp(2.25rem, 1.6rem + 3vw, 3.75rem);
     --fs-h1: clamp(1.875rem, 1.5rem + 1.8vw, 2.75rem);
     --fs-h2: clamp(1.5rem, 1.25rem + .8vw, 1.875rem);
     /* How far down the faded flag reaches, so page titles start below it */
     --flag-clear: 47vw;
   }
-  html, body { background: #f7f9fa; overscroll-behavior-y: contain; }
-  body { -webkit-tap-highlight-color: transparent; color: #1E4A2E; }
+  html, body { background: #0C140F; overscroll-behavior-y: contain; }
+  body { -webkit-tap-highlight-color: transparent; color: #F2ECDF; }
   /* Faded American flag across the top of the page, like the Glide app */
-  .flag-bg { position: relative; isolation: isolate; min-height: 100dvh; background: #f7f9fa; }
-  .flag-bg::before {
+  .flag-bg { position: relative; isolation: isolate; min-height: 100dvh; background: #0C140F; overflow-x: clip; }
+  /* Deep, faded flag: navy canton, brick-red stripes, melting into the dark page */
+  .flag-bg::before, .hero-flag {
     content: ""; position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 19 / 10;
     pointer-events: none; z-index: 0; background-repeat: no-repeat;
     background-size: 40% 53.85%, 40% 53.85%, 100% 100%;
     background-position: top left, top left, top left;
     background-image:
       var(--stars),
-      linear-gradient(#5e7399, #5e7399),
-      linear-gradient(to bottom,
-        rgba(214,90,90,.72) 0%, rgba(214,90,90,.72) 7.69%,
-        rgba(247,249,250,.20) 7.69%, rgba(247,249,250,.20) 15.38%,
-        rgba(214,90,90,.72) 15.38%, rgba(214,90,90,.72) 23.07%,
-        rgba(247,249,250,.20) 23.07%, rgba(247,249,250,.20) 30.76%,
-        rgba(214,90,90,.72) 30.76%, rgba(214,90,90,.72) 38.46%,
-        rgba(247,249,250,.20) 38.46%, rgba(247,249,250,.20) 46.15%,
-        rgba(214,90,90,.72) 46.15%, rgba(214,90,90,.72) 53.84%,
-        rgba(247,249,250,.20) 53.84%, rgba(247,249,250,.20) 61.53%,
-        rgba(214,90,90,.72) 61.53%, rgba(214,90,90,.72) 69.23%,
-        rgba(247,249,250,.20) 69.23%, rgba(247,249,250,.20) 76.92%,
-        rgba(214,90,90,.72) 76.92%, rgba(214,90,90,.72) 84.61%,
-        rgba(247,249,250,.20) 84.61%, rgba(247,249,250,.20) 92.30%,
-        rgba(214,90,90,.72) 92.30%, rgba(214,90,90,.72) 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+      linear-gradient(#243556, #243556),
+      repeating-linear-gradient(to bottom,
+        rgba(160,46,46,.62) 0, rgba(160,46,46,.62) 7.6923%,
+        rgba(242,236,223,.06) 7.6923%, rgba(242,236,223,.06) 15.3846%);
+    opacity: .62;
+    -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
   }
   /* Bigger, easier-to-read text (matches the Glide guide) */
   .big-text .t-sm { font-size: 1.125rem; line-height: 1.75rem; }
@@ -135,25 +126,42 @@
   @media (hover: hover) {
     .lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
     .lift:hover .img-zoom { transform: scale(1.04); }
-    .navlink:hover { background: rgb(27 35 30 / .06); }
+    .navlink:hover { background: rgb(255 255 255 / .07); }
   }
   .press { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), box-shadow var(--dur-base); }
   .press:active { transform: scale(.98); }
-  a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid #15803D; outline-offset: 2px; }
-  .navlink[aria-current="page"] { background: rgb(21 128 61 / .12); color: #166534; }
+  a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid #4ADE80; outline-offset: 2px; }
+  .navlink[aria-current="page"] { background: rgb(74 222 128 / .16); color: #A7F0C0; }
   /* Pages whose title would land on the flag start just below it */
   #view[data-page="list"], #view[data-page="p"], #view[data-page="safety"], #view[data-page="privacy"], #view[data-page="videos"] { padding-top: calc(var(--flag-clear) - 1.5rem); }
   /* Small logo on the flag (every page except Home and About, which show the big one). Tapping it goes Home. */
-  .mini-logo { position: absolute; z-index: 20; top: .75rem; left: 48%; transform: translateX(-50%); width: 150px; height: 150px; border-radius: 9999px; }
+  .mini-logo { position: absolute; z-index: 20; top: .75rem; left: 50%; transform: translateX(-50%); width: 150px; height: 150px; border-radius: 9999px; background: radial-gradient(circle, rgba(12,20,15,.82) 52%, rgba(12,20,15,0) 71%); }
   .mini-logo[hidden] { display: none; }
   .mini-logo.press:active { transform: translateX(-50%) scale(.96); }
   @media (min-width: 768px) { .mini-logo.press:active { transform: translateX(-50%) scale(.96); } }
   .mini-logo svg { width: 100%; height: 100%; }
-  @media (min-width: 768px) { .mini-logo { top: 4.5rem; left: calc(50% - 12px); width: 160px; height: 160px; } }
+  @media (min-width: 768px) { .mini-logo { top: 4.5rem; width: 160px; height: 160px; } }
   .view-enter { animation: view-in var(--dur-slow) var(--ease-out); }
   @keyframes view-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  .skel { background: linear-gradient(90deg, rgb(27 35 30 / .06) 25%, rgb(27 35 30 / .11) 37%, rgb(27 35 30 / .06) 63%); background-size: 400% 100%; animation: shimmer 1.6s ease infinite; }
+  .skel { background: linear-gradient(90deg, rgb(255 255 255 / .04) 25%, rgb(255 255 255 / .09) 37%, rgb(255 255 255 / .04) 63%); background-size: 400% 100%; animation: shimmer 1.6s ease infinite; }
   @keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+  /* ---- Home: full-width photo with the faded flag and the logo ---- */
+  #app.is-home::before { display: none; }
+  .hero { position: relative; left: 50%; width: 100vw; margin-left: -50vw; margin-top: -1.5rem;
+    min-height: 560px; height: min(88svh, 780px); display: flex; align-items: flex-end; overflow: hidden; isolation: isolate; }
+  .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2;
+    animation: hero-drift 18s var(--ease-out) both; }
+  @keyframes hero-drift { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+  .hero .hero-flag { z-index: -1; opacity: .5; mix-blend-mode: soft-light; }
+  .hero-shade { position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(to bottom, rgba(12,20,15,.55) 0%, rgba(12,20,15,.1) 28%, rgba(12,20,15,.35) 55%, rgba(12,20,15,.92) 86%, #0C140F 100%); }
+  .hero-logo { filter: drop-shadow(0 6px 24px rgba(0,0,0,.55)); }
+  .hero h1 { text-shadow: 0 4px 30px rgba(0,0,0,.45); }
+  .hero-cue { animation: cue 2.4s ease-in-out infinite; }
+  @keyframes cue { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(6px); opacity: 1; } }
+  @media (min-width: 768px) { .hero .hero-flag { aspect-ratio: auto; height: 75%; } }
+  /* Photo tiles: a faint inner edge so photos sit crisply on the dark page */
+  .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); pointer-events: none; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   @media (min-width: 768px) {
@@ -164,6 +172,7 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     .lift:hover, .press:active { transform: none; }
+    .hero-img { animation: none; transform: none; }
   }
 </style>
 </head>
@@ -172,7 +181,7 @@
 <div id="app" class="flag-bg big-text">
 
   <!-- Desktop top bar (hidden on phones, like Glide) -->
-  <nav class="hidden md:block sticky top-0 z-50 bg-white/75 shadow-ring backdrop-blur-xl backdrop-saturate-150">
+  <nav class="hidden md:block sticky top-0 z-50 bg-[#0C140F]/75 shadow-ring backdrop-blur-xl backdrop-saturate-150">
     <div class="grid grid-cols-[minmax(14rem,1fr)_auto_1fr] items-center gap-4 min-h-[4rem] px-8 mx-auto max-w-[1200px]">
       <a href="#/" class="font-display text-lg font-semibold tracking-[-0.01em] text-primary">Local America</a>
       <div class="flex items-center gap-1">
@@ -186,11 +195,10 @@
   </nav>
 
   <a id="mini-logo" href="#/" class="mini-logo press" aria-label="Local America home" hidden>
-    <svg viewBox="100 100 800 800" class="contrast-150 brightness-90" aria-hidden="true">
+    <svg viewBox="100 100 800 800" aria-hidden="true">
       <defs>
         <filter id="mini-logo-bg-off" color-interpolation-filters="sRGB">
-          <feColorMatrix type="matrix" values="0 0 0 0 0.106 0 0 0 0 0.137 0 0 0 0 0.118 6 6 6 0 -4.2"/>
-          <feMorphology operator="dilate" radius="3"/>
+          <feColorMatrix type="matrix" values="1.05 0 0 0 0 0 1.05 0 0 0 0 0 1.05 0 0 6 6 6 0 -4.2"/>
         </filter>
       </defs>
       <image href="Notes_261110_202947_da0.jpg" x="0" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMid meet" filter="url(#mini-logo-bg-off)"/>
@@ -203,21 +211,21 @@
 
   <footer class="relative z-10 mx-auto w-full max-w-[1200px] px-5 pb-36 md:px-8">
     <div id="installCard"></div>
-    <div class="mt-8 space-y-3 border-t border-black/5 pt-6 t-sm text-secondary">
+    <div class="mt-8 space-y-3 border-t border-white/10 pt-6 t-sm text-secondary">
       <p id="footNote" hidden aria-label="Coordinate note">Coordinates get you close, not always exact. Finding the spot is part of the fun.</p>
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <p id="footStart" hidden>Use this app as a starting point, never as your only navigation source.</p>
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <a href="#/about/contact" class="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Contact</a>
-          <a href="#/privacy" class="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Privacy</a>
-          <a href="#/safety" class="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Read Safety &amp; Terms <span data-icon="arrow" class="contents"></span></a>
+          <a href="#/about/contact" class="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Contact</a>
+          <a href="#/privacy" class="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Privacy</a>
+          <a href="#/safety" class="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Read Safety &amp; Terms <span data-icon="arrow" class="contents"></span></a>
         </div>
       </div>
     </div>
   </footer>
 
   <!-- Phone nav: floating green pill at the bottom -->
-  <nav class="md:hidden fixed left-1/2 -translate-x-1/2 z-50 rounded-full bg-white/80 p-1.5 shadow-float backdrop-blur-xl backdrop-saturate-150 w-[23rem] max-w-[calc(100%-16px)]"
+  <nav class="md:hidden fixed left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#121D16]/80 p-1.5 shadow-float backdrop-blur-xl backdrop-saturate-150 w-[23rem] max-w-[calc(100%-16px)]"
        style="bottom: max(0.5rem, calc(env(safe-area-inset-bottom, 0px) - 13px));">
     <div class="flex items-center gap-1">
       <a data-nav="home"  href="#/"      class="navlink press flex-1 flex flex-col items-center gap-0.5 rounded-full px-2 py-1.5 text-xs font-semibold text-secondary"><span data-icon="house" class="contents"></span>Home</a>
@@ -256,7 +264,7 @@
 </div>
 
 <div id="toast" class="hidden fixed bottom-24 inset-x-0 z-[60] flex justify-center pointer-events-none">
-  <div class="bg-primary text-white text-base rounded-full px-5 py-2.5 shadow-float"></div>
+  <div class="bg-raised text-primary text-base rounded-full px-5 py-2.5 shadow-float"></div>
 </div>
 
 <script>
@@ -833,8 +841,8 @@ const btnPrimary = `${btnBase} h-11 gap-2 px-5 bg-accent text-accentfg shadow-bt
 const btnPrimarySm = `${btnBase} h-11 gap-2 px-4 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
 const btnPrimaryLg = `${btnBase} h-12 gap-2 px-6 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
 const btnBlue = `${btnBase} h-11 gap-2 px-5 bg-actionblue text-white shadow-btn hover:bg-actionbluehover`;
-const btnSecondary = `${btnBase} h-11 gap-2 px-5 bg-white text-primary shadow-card hover:shadow-lift`;
-const btnTertiary = `${btnBase} h-11 gap-2 px-5 bg-white text-primary shadow-card hover:shadow-lift`;
+const btnSecondary = `${btnBase} h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]`;
+const btnTertiary = `${btnBase} h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]`;
 
 const eyebrow = (text) => `<p class="mb-3 t-xs font-semibold uppercase tracking-[0.12em] text-secondary">${esc(text)}</p>`;
 
@@ -842,7 +850,7 @@ const eyebrow = (text) => `<p class="mb-3 t-xs font-semibold uppercase tracking-
 function accessBadge(l, compact = false) {
   const free = isFree(l);
   const sz = compact ? 'text-[13px] font-semibold leading-tight' : 'whitespace-nowrap t-xs font-semibold';
-  return `<span class="inline-flex w-fit max-w-full items-center gap-1 ${sz} ${free ? 'text-freeblue' : 'text-black'}">${icon(free ? 'unlock' : 'lock', 'ico-xs')}<span class="${compact ? '' : 'truncate'}">${free ? 'Free access' : 'Paid access'}</span></span>`;
+  return `<span class="inline-flex w-fit max-w-full items-center gap-1 ${sz} ${free ? 'text-freeblue' : 'text-paid'}">${icon(free ? 'unlock' : 'lock', 'ico-xs')}<span class="${compact ? '' : 'truncate'}">${free ? 'Free access' : 'Paid access'}</span></span>`;
 }
 
 // Road label: colored words only, no highlighted pill.
@@ -883,7 +891,7 @@ function cardHtml(l) {
   const src = ph ? sizedUrl(ph.object_key, 640) : '';
   const full = ph ? photoUrl(ph.object_key) : '';
   return `
-  <article class="lift flex min-w-0 select-none flex-col overflow-hidden rounded-tile bg-white shadow-card">
+  <article class="lift flex min-w-0 select-none flex-col overflow-hidden rounded-tile bg-raised shadow-card">
     <a href="#/p/${l.id}" aria-label="Open ${esc(l.name)} details" class="relative block aspect-[4/5] min-w-0 overflow-hidden bg-inset md:aspect-[3/2]">
       ${src
         ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(l.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">`
@@ -924,7 +932,7 @@ function locMessage(idleText) {
 function logoSvg(matrix, size = 'max-w-[38rem]') {
   return `
   <header class="-mx-4 flex justify-center pt-2 sm:mx-0">
-    <svg viewBox="100 100 800 800" class="aspect-square w-full ${size} contrast-150 brightness-90" role="img" aria-label="Local America logo">
+    <svg viewBox="100 100 800 800" class="aspect-square w-full ${size}" role="img" aria-label="Local America logo">
       <defs>
         <filter id="logo-bg-off" color-interpolation-filters="sRGB">
           <feColorMatrix type="matrix" values="${matrix}"/>
@@ -973,13 +981,14 @@ const townPhotoSrc = (p) => sizedUrl(`${WM}${p.f}/960px-${p.f.split('/').pop()}`
 // Big Towns tile at the top of Home (owner's own photo, served from the app; pin shows if it fails)
 function townsTile() {
   return `
-      <a href="#/towns" aria-label="Browse towns" class="lift press relative col-span-2 block aspect-[16/10] overflow-hidden rounded-tile bg-inset shadow-card md:col-span-1 md:aspect-[3/2]">
+      <a href="#/towns" aria-label="Browse towns" class="tile lift press relative block aspect-[4/5] overflow-hidden rounded-tile bg-inset shadow-card md:aspect-[3/2]">
         <div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon('pin')}</div>
-        <img src="/towns-home.jpg" alt="Small Ozarks town" data-hide-on-error class="absolute inset-0 h-full w-full object-cover">
-        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
-        <div class="absolute inset-x-0 bottom-0 p-3.5 text-white md:p-4">
-          <h3 class="mt-1 font-display text-xl font-semibold leading-tight tracking-[-0.01em]">Towns</h3>
-          <p class="mt-1 line-clamp-2 text-[15px] leading-snug text-white/85">Places near your town</p>
+        <img src="/towns-home.jpg" alt="Small Ozarks town" data-hide-on-error class="img-zoom absolute inset-0 h-full w-full object-cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
+        <div class="absolute inset-x-0 bottom-0 p-4 text-white">
+          <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[.14em] text-[#D9C397]">${icon('pin', 'ico-xs')}${TOWN_NAMES.length} towns</p>
+          <h3 class="mt-1.5 font-display text-[1.4rem] font-semibold leading-[1.1] tracking-[-0.015em]">Towns</h3>
+          <p class="mt-1 line-clamp-2 text-[15px] leading-snug text-white/80">Places near your town</p>
         </div>
       </a>`;
 }
@@ -995,7 +1004,7 @@ function viewTowns() {
           <h3 class="font-display text-xl font-semibold leading-tight tracking-[-0.01em]">${esc(n)}</h3>
         </div>
       </a>`; }).join('');
-  const link = 'underline decoration-black/20 underline-offset-2 hover:decoration-current';
+  const link = 'underline decoration-white/25 underline-offset-2 hover:decoration-current';
   const credits = TOWN_NAMES.filter((n) => TOWN_PHOTOS[n]).map((n) => {
     const p = TOWN_PHOTOS[n];
     const lic = LIC[p.lic] ? `<a href="${LIC[p.lic]}" target="_blank" rel="noopener" class="${link}">${esc(p.lic)}</a>` : esc(p.lic);
@@ -1014,54 +1023,103 @@ function viewTowns() {
 }
 
 // ================= SCREENS =================
+// Home groups: place types are shown in a few labeled sections instead of one long grid
+const HOME_GROUPS = [
+  { title: 'Water', test: /swim|frog|pond|water|creek/i },
+  { title: 'Mud & wheeling', test: /mud|wheel|flex|rock|dead.?end|unmarked/i },
+  { title: 'Camp, hike & views', test: /camp|hik|non-vehicle|scenic|view|rappel|bluff/i },
+  { title: 'Stories & odd spots', test: /lore|legend|forgotten|store|building|long shot|yardage/i }
+];
+// Photo behind the logo at the top of Home: the first of these place types that has a photo
+const HERO_TYPES = ['Scenic views', 'Swimming holes', 'Rappelling bluffs', 'Popular locations'];
+const LOGO_TAN = '1.05 0 0 0 0 0 1.05 0 0 0 0 0 1.05 0 0 6 6 6 0 -4.2';
+
 function viewHome() {
   const total = state.locs.length;
-  // Popular locations leads; every place-type tile is the same size (only the Towns tile is big)
-  const cats = state.cats.slice().sort((a, b) => (b.name === 'Popular locations') - (a.name === 'Popular locations'));
-  const tile = (c) => {
-    const wide = false;
+  const popular = state.cats.find((c) => c.name === 'Popular locations');
+  const rest = state.cats.filter((c) => c !== popular);
+  const used = new Set();
+  const groups = HOME_GROUPS.map((g) => {
+    const cats = rest.filter((c) => !used.has(c) && g.test.test(`${c.name} ${catLabel(c.name)}`))
+      .sort((a, b) => b.count - a.count);
+    cats.forEach((c) => used.add(c));
+    return { title: g.title, cats };
+  });
+  const left = rest.filter((c) => !used.has(c));
+  if (left.length) groups.push({ title: 'More places', cats: left });
+
+  const tile = (c, wide) => {
     const desc = CATEGORY_DESCRIPTIONS[c.name] || 'Field-collected locations in this group';
     const own = CATEGORY_HOME_PHOTOS[c.name];
     const src = own ? own.src : c.photo ? sizedUrl(c.photo, wide ? 1080 : 640) : '';
     const full = own ? own.src : c.photo ? photoUrl(c.photo) : '';
     const alt = own ? own.alt : c.photoOf ? `${c.photoOf} in ${catLabel(c.name)} field photo` : '';
     return `
-      <a href="#/c/${catSlug(c.name)}" aria-label="Browse ${esc(catLabel(c.name))}" class="lift press relative block overflow-hidden rounded-tile bg-inset shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:col-span-1 md:aspect-[3/2]' : 'aspect-[4/5] md:aspect-[3/2]'}">
+      <a href="#/c/${catSlug(c.name)}" aria-label="Browse ${esc(catLabel(c.name))}" class="tile lift press relative block overflow-hidden rounded-tile bg-inset shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'aspect-[4/5] md:aspect-[3/2]'}">
         ${src
           ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(alt)}" class="img-zoom absolute inset-0 h-full w-full object-cover">`
           : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon(categoryIcon(c.name))}</div>`}
-        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
-        <div class="absolute inset-x-0 bottom-0 p-3.5 text-white md:p-4">
-          <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[.12em] text-white/80 tabular-nums">${icon(categoryIcon(c.name), 'ico-xs')}${c.count} ${c.count === 1 ? 'place' : 'places'}</p>
-          <h3 class="mt-1 font-display text-xl font-semibold leading-tight tracking-[-0.01em]">${esc(catLabel(c.name))}</h3>
-          <p class="mt-1 line-clamp-2 text-[15px] leading-snug text-white/85 ${wide ? '' : 'hidden md:block'}">${esc(desc)}</p>
+        <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
+        <div class="absolute inset-x-0 bottom-0 p-4 text-white ${wide ? 'md:p-5' : ''}">
+          <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[.14em] text-[#D9C397] tabular-nums">${icon(categoryIcon(c.name), 'ico-xs')}${c.count} ${c.count === 1 ? 'place' : 'places'}</p>
+          <h3 class="mt-1.5 font-display ${wide ? 'text-[1.75rem]' : 'text-[1.4rem]'} font-semibold leading-[1.1] tracking-[-0.015em]">${esc(catLabel(c.name))}</h3>
+          <p class="mt-1 line-clamp-2 text-[15px] leading-snug text-white/80 ${wide ? '' : 'hidden md:block'}">${esc(desc)}</p>
         </div>
       </a>`;
   };
-  return `
-  <div class="space-y-10">
-    <div class="space-y-6">
-      ${logoSvg('0 0 0 0 0.106 0 0 0 0 0.137 0 0 0 0 0.118 6 6 6 0 -4.2', 'max-w-[10rem] sm:max-w-[22rem] md:max-w-[30rem]')}
-      <h1 class="text-center font-display text-[length:var(--fs-display)] font-bold leading-[1.05] tracking-[-0.025em] text-primary">The Ozarks</h1>
-      <p class="mx-auto max-w-md text-center t-sm text-secondary">All locations are situated on public land and are fully accessible to the general public.</p>
-    </div>
+  // A group with an odd number of tiles leads with one wide tile, so rows never end half empty
+  const grid = (cats) => `
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        ${cats.map((c, i) => tile(c, i === 0 && cats.length % 2 === 1)).join('')}
+      </div>`;
+  const head = (title, n) => `
+      <div class="mb-4 flex items-end justify-between gap-4 border-b border-white/10 pb-3">
+        <h2 class="font-display text-[1.75rem] font-semibold leading-none tracking-[-0.02em] text-primary md:text-[2rem]">${esc(title)}</h2>
+        ${n ? `<span class="pb-0.5 text-xs font-semibold uppercase tracking-[.14em] text-tertiary tabular-nums">${n} ${n === 1 ? 'place' : 'places'}</span>` : ''}
+      </div>`;
 
-    <section>
-      ${eyebrow(`${total} ${total === 1 ? 'field record' : 'field records'}`)}
-      ${state.cats.length ? `
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
-        ${townsTile()}
-        ${cats.map(tile).join('')}
-      </div>` : `
-      <div class="py-10 text-center">
-        <p class="t-base font-semibold text-primary">No place types are available yet.</p>
-        <p class="mt-2 t-sm text-secondary">The app has no field records to browse.</p>
-      </div>`}
+  const heroCat = HERO_TYPES.map((n) => state.cats.find((c) => c.name === n && c.photo)).find(Boolean);
+  const heroSrc = heroCat ? sizedUrl(heroCat.photo, 1600) : '/towns-home.jpg';
+
+  return `
+  <div class="space-y-14">
+    <section class="hero" aria-label="Local America">
+      <img src="${esc(heroSrc)}" alt="" class="hero-img" fetchpriority="high">
+      <div class="hero-flag" aria-hidden="true"></div>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <div class="relative z-10 mx-auto flex w-full max-w-[1200px] flex-col items-center px-5 pb-10 text-center md:px-8 md:pb-16">
+        <svg viewBox="100 100 800 800" class="hero-logo aspect-square w-[11rem] md:w-[15rem]" role="img" aria-label="Local America logo">
+          <defs><filter id="logo-bg-off" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${LOGO_TAN}"/></filter></defs>
+          <image href="${esc(CFG.LOGO_URL)}" x="0" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMid meet" filter="url(#logo-bg-off)"/>
+        </svg>
+        <h1 class="mt-2 font-display text-[clamp(3.25rem,2.2rem+6vw,6rem)] font-bold leading-[.95] tracking-[-0.035em] text-[#F7F2E7]">The Ozarks</h1>
+        <p class="mt-4 max-w-md t-sm text-[#E9E3D4]/85">All locations are situated on public land and are fully accessible to the general public.</p>
+        <p class="mt-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-[#D9C397] tabular-nums"><span class="h-px w-6 bg-[#D9C397]/60"></span>${total} ${total === 1 ? 'field record' : 'field records'}<span class="h-px w-6 bg-[#D9C397]/60"></span></p>
+        <span class="hero-cue mt-6 text-white/60" aria-hidden="true"><svg viewBox="0 0 24 24" class="ico ico-md"><path d="m6 9 6 6 6-6"/></svg></span>
+      </div>
     </section>
 
-    <aside aria-label="Safety notice" class="flex flex-col gap-3 rounded-2xl bg-inset p-4 t-sm text-secondary sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex min-w-0 items-start gap-3"><span class="mt-1.5 shrink-0 text-primary">${icon('shield', 'ico-sm')}</span><p class="min-w-0">Outdoor travel involves real risk. Verify conditions, access, and coordinates before you go.</p></div>
-      <a href="#/safety" class="inline-flex shrink-0 items-center gap-1 font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Safety &amp; Terms ${icon('arrow', 'ico-sm')}</a>
+    ${state.cats.length ? `
+    <section>
+      ${head('Start here')}
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        ${townsTile()}
+        ${popular ? tile(popular, false) : ''}
+      </div>
+    </section>
+    ${groups.filter((g) => g.cats.length).map((g) => `
+    <section>
+      ${head(g.title, g.cats.reduce((n, c) => n + c.count, 0))}
+      ${grid(g.cats)}
+    </section>`).join('')}` : `
+    <div class="py-10 text-center">
+      <p class="t-base font-semibold text-primary">No place types are available yet.</p>
+      <p class="mt-2 t-sm text-secondary">The app has no field records to browse.</p>
+    </div>`}
+
+    <aside aria-label="Safety notice" class="flex flex-col gap-3 rounded-card bg-inset p-5 t-sm text-secondary ring-1 ring-inset ring-white/5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex min-w-0 items-start gap-3"><span class="mt-1.5 shrink-0 text-[#D9C397]">${icon('shield', 'ico-sm')}</span><p class="min-w-0">Outdoor travel involves real risk. Verify conditions, access, and coordinates before you go.</p></div>
+      <a href="#/safety" class="inline-flex shrink-0 items-center gap-1 font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Safety &amp; Terms ${icon('arrow', 'ico-sm')}</a>
     </aside>
   </div>`;
 }
@@ -1134,7 +1192,7 @@ function viewList(cat) {
     ${cat && isLongShot(cat.name) ? LONG_SHOT_NOTE : ''}
 
     ${cat ? `
-    <section class="flex flex-col gap-4 rounded-card bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between" aria-label="${esc(label)} distance filter">
+    <section class="flex flex-col gap-4 rounded-card bg-raised p-5 shadow-card sm:flex-row sm:items-center sm:justify-between" aria-label="${esc(label)} distance filter">
       <div class="min-w-0">
         <h2 class="t-base font-semibold text-primary">Near me</h2>
         <p class="mt-1 t-sm text-secondary" aria-live="polite">${esc(nearMsg)}</p>
@@ -1165,7 +1223,7 @@ function exploreBox(currentId) {
   return `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${picks.map((x) => `<a href="#/p/${x.id}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-white shadow-card">
+        ${picks.map((x) => `<a href="#/p/${x.id}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
           <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset">
             <img loading="lazy" src="${esc(sizedUrl(state.photos[x.id][0].object_key, 640))}" alt="${esc(x.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
@@ -1244,9 +1302,9 @@ function viewPlace(id) {
 
 
     ${!gps ? `
-    <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
+    <section class="rounded-card bg-gradient-to-b from-[#1B2D21] to-[#131D16] p-5 shadow-card ring-1 ring-inset ring-[#4ADE80]/20 sm:p-6">
       <div class="flex items-center gap-3">
-        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accenthover">${icon('lock', 'ico-md')}</span>
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
       <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span></p>
@@ -1257,7 +1315,7 @@ function viewPlace(id) {
         <p class="mt-2 inline-flex items-center gap-1.5 t-sm text-secondary" data-testid="secure-checkout">${icon('lock', 'ico-xs')}<span>Secure checkout by Stripe</span></p>
       </div>
       <details class="mt-4 t-sm text-secondary">
-        <summary class="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">More</summary>
+        <summary class="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">More</summary>
         <div class="mt-3 space-y-2">
           <p>${road.detail}</p>
   <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
@@ -1266,7 +1324,7 @@ function viewPlace(id) {
         </div>
       </details>
     </section>` : `
-    <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
+    <section data-clarity-mask="true" class="rounded-card bg-raised p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
       <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
@@ -1282,10 +1340,10 @@ function viewAbout() {
     ['Explore responsibly', 'Use the app as a starting point and prepare for changing trail and road conditions.']
   ];
   const h2 = 'font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary';
-  const contactBtn = 'lift press inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-base font-semibold text-primary shadow-card';
+  const contactBtn = 'press inline-flex h-11 items-center gap-2 rounded-full bg-white/[.08] px-5 text-base font-semibold text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]';
   return `
   <div class="mx-auto max-w-3xl space-y-12">
-    ${logoSvg('0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 6 6 0 -4.2')}
+    ${logoSvg(LOGO_TAN, 'max-w-[22rem]')}
     <section class="space-y-3">
       <h2 class="${h2}">Our mission</h2>
       <p class="t-sm text-secondary">Local America helps anyone find the closest place to get outside today, whether that’s a swimming hole, a campsite, a bluff, or a muddy trail for the truck. It isn’t a trip planner. It’s built for the spur-of-the-moment “let’s go” outing.</p>
@@ -1299,7 +1357,7 @@ function viewAbout() {
     <section class="space-y-3">
       <h2 class="${h2}">Use good judgment in the field</h2>
       <p class="t-sm text-secondary">Conditions, access, private property boundaries, closures, and wildlife risks can change. Confirm current rules before visiting, and do not enter closed or unsafe areas.</p>
-      <a href="#/safety" class="inline-flex items-center gap-2 t-sm font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Read the full Safety &amp; Terms notice ${icon('arrow', 'ico-sm')}</a>
+      <a href="#/safety" class="inline-flex items-center gap-2 t-sm font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Read the full Safety &amp; Terms notice ${icon('arrow', 'ico-sm')}</a>
     </section>
     <section class="space-y-3">
       <h2 class="${h2}">What is included</h2>
@@ -1629,7 +1687,7 @@ function renderInstall() {
       ${state.steps && !state.installEvent ? `<ol class="mt-3 list-decimal space-y-1 pl-5 t-sm text-secondary">${steps}</ol>` : ''}`;
   }
   box.innerHTML = `
-  <section aria-label="Add to home screen" class="mt-4 rounded-card bg-white p-5 text-primary shadow-card">
+  <section aria-label="Add to home screen" class="mt-4 rounded-card bg-raised p-5 text-primary shadow-card">
     <div class="flex items-start gap-3">
       <span class="mt-1 shrink-0 text-secondary">${icon('phone', 'ico-md')}</span>
       <div class="min-w-0 flex-1">
@@ -1666,6 +1724,7 @@ function render() {
     const pg = (location.hash.slice(1) || '/').split('/')[1];
     view.dataset.page = (pg === 'c' || pg === 'places' || pg === 'towns') ? 'list' : (pg || 'home');
     syncMiniLogo(view.dataset.page);
+    document.getElementById('app').classList.remove('is-home');
     view.innerHTML = `
     <div class="space-y-6" aria-busy="true">
       <p class="sr-only" role="status">Loading field records…</p>
@@ -1701,6 +1760,7 @@ function render() {
   else html = viewHome();
   view.dataset.page = (a === 'c' || a === 'places' || a === 'towns') ? 'list' : (a || 'home');
   view.innerHTML = html;
+  document.getElementById('app').classList.toggle('is-home', view.dataset.page === 'home');
   syncMiniLogo(view.dataset.page);
   syncFooter(a);
 
