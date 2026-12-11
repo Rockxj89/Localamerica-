@@ -9,10 +9,10 @@ const { esc, icon } = P;
 
 function tile(p, miles, town, photo) {
   const road = P.roadInfo(p);
-  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paidgreen'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
+  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paid'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
   const roadLabel = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${road.tone}">${icon(road.icon, 'ico-sm')}<span>${road.label}</span></span>`;
   return `
-  <article class="lift flex min-w-0 flex-col overflow-hidden rounded-tile bg-white shadow-card">
+  <article class="lift flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
     <a href="/places/${esc(p.slug)}" aria-label="Open ${esc(p.name)}" class="relative block aspect-[4/5] min-w-0 overflow-hidden bg-inset md:aspect-[3/2]">
       ${photo
         ? `<img loading="lazy" src="${esc(S.sizedUrl(photo, 640))}" alt="${esc(S.photoLabel(p, town))}" class="img-zoom absolute inset-0 h-full w-full object-cover">`

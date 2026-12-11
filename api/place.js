@@ -55,7 +55,7 @@ const roadInfo = (p) => ROAD[ROAD_BY_CATEGORY[p.category] || 'rough'];
 
 const btnBase = 'press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none';
 const btnPrimaryLg = `${btnBase} h-12 gap-2 px-6 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
-const btnSecondary = `${btnBase} h-11 gap-2 px-5 bg-white text-primary shadow-card hover:shadow-lift`;
+const btnSecondary = `${btnBase} h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]`;
 
 const coordText = (p) => `${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}`;
 const hasGps = (p) => p.free && p.latitude != null && p.longitude != null;
@@ -74,7 +74,7 @@ function frame({ title, description, canonical, image, jsonLd, body, bodyAttrs =
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7f9fa">
+<meta name="theme-color" content="#0C140F">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="robots" content="${robots}">
@@ -96,63 +96,55 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="/pixel.js"></script>
 <script src="/clarity.js"></script>
+<script src="/flag.js" defer></script>
 <script>
   tailwind.config = { theme: { extend: {
     fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'], display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'] },
-    borderRadius: { card: '20px', tile: '16px' },
+    borderRadius: { card: '24px', tile: '20px' },
     boxShadow: {
-      ring: '0 0 0 1px rgb(27 35 30 / .08)',
-      card: '0 0 0 1px rgb(27 35 30 / .06), 0 1px 2px rgb(27 35 30 / .05), 0 4px 12px rgb(27 35 30 / .05)',
-      lift: '0 0 0 1px rgb(27 35 30 / .06), 0 2px 4px rgb(27 35 30 / .06), 0 12px 28px rgb(27 35 30 / .10)',
-      float: '0 0 0 1px rgb(27 35 30 / .06), 0 8px 24px rgb(27 35 30 / .12), 0 24px 56px rgb(27 35 30 / .14)',
+      ring: '0 0 0 1px rgb(255 255 255 / .07)',
+      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
+      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
+      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
       btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
     },
     colors: {
-      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#166534', warn: '#F5A524',
-      primary: '#1E4A2E', secondary: '#3E5A47', tertiary: '#566B5C',
-      page: '#f7f9fa', raised: '#FFFFFF', inset: '#EDF1EA',
-      line: '#D3DBD0', lineweak: '#E3E9E0', linestrong: '#AFBBAD',
-      okweak: '#E3F0E4', okink: '#1D5B2E', infoweak: '#E2EDF3', infoink: '#1F4B66',
-      warnweak: '#F5EDD7', warnink: '#6A4A0E', errweak: '#F6E2DF', errink: '#8A2A20',
-      freeblue: '#1D5FA8', paidgreen: '#15803D', roadred: '#C0271C'
+      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
+      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
+      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
+      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
+      okweak: '#14301F', okink: '#86D9A2', infoweak: '#13283A', infoink: '#96C7EE',
+      warnweak: '#33220F', warnink: '#F5A962', errweak: '#3A1A17', errink: '#F58C7F',
+      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466'
     }
   } } };
 </script>
 <style>
   :root {
     --ease-out: cubic-bezier(.2, .8, .2, 1); --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 400ms;
-    --shadow-lift: 0 0 0 1px rgb(27 35 30 / .06), 0 2px 4px rgb(27 35 30 / .06), 0 12px 28px rgb(27 35 30 / .10);
+    --shadow-lift: 0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5);
     --fs-h1: clamp(1.875rem, 1.5rem + 1.8vw, 2.75rem);
     --fs-h2: clamp(1.5rem, 1.25rem + .8vw, 1.875rem);
     --flag-clear: 47vw;
   }
-  html, body { background: #f7f9fa; }
-  body { -webkit-tap-highlight-color: transparent; color: #1E4A2E; }
-  .flag-bg { position: relative; isolation: isolate; min-height: 100dvh; background: #f7f9fa; }
-  .flag-bg::before {
+  html, body { background: #0C140F; }
+  body { -webkit-tap-highlight-color: transparent; color: #F2ECDF; }
+  .flag-bg { position: relative; isolation: isolate; min-height: 100dvh; background: #0C140F; overflow-x: clip; }
+  /* Deep, faded flag: navy canton, brick-red stripes, melting into the dark page */
+  .flag-bg::before, .hero-flag {
     content: ""; position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 19 / 10;
     pointer-events: none; z-index: 0; background-repeat: no-repeat;
     background-size: 40% 53.85%, 40% 53.85%, 100% 100%;
     background-position: top left, top left, top left;
     background-image:
       var(--stars),
-      linear-gradient(#5e7399, #5e7399),
-      linear-gradient(to bottom,
-        rgba(214,90,90,.72) 0%, rgba(214,90,90,.72) 7.69%,
-        rgba(247,249,250,.20) 7.69%, rgba(247,249,250,.20) 15.38%,
-        rgba(214,90,90,.72) 15.38%, rgba(214,90,90,.72) 23.07%,
-        rgba(247,249,250,.20) 23.07%, rgba(247,249,250,.20) 30.76%,
-        rgba(214,90,90,.72) 30.76%, rgba(214,90,90,.72) 38.46%,
-        rgba(247,249,250,.20) 38.46%, rgba(247,249,250,.20) 46.15%,
-        rgba(214,90,90,.72) 46.15%, rgba(214,90,90,.72) 53.84%,
-        rgba(247,249,250,.20) 53.84%, rgba(247,249,250,.20) 61.53%,
-        rgba(214,90,90,.72) 61.53%, rgba(214,90,90,.72) 69.23%,
-        rgba(247,249,250,.20) 69.23%, rgba(247,249,250,.20) 76.92%,
-        rgba(214,90,90,.72) 76.92%, rgba(214,90,90,.72) 84.61%,
-        rgba(247,249,250,.20) 84.61%, rgba(247,249,250,.20) 92.30%,
-        rgba(214,90,90,.72) 92.30%, rgba(214,90,90,.72) 100%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+      linear-gradient(#243556, #243556),
+      repeating-linear-gradient(to bottom,
+        rgba(160,46,46,.62) 0, rgba(160,46,46,.62) 7.6923%,
+        rgba(242,236,223,.06) 7.6923%, rgba(242,236,223,.06) 15.3846%);
+    opacity: .62;
+    -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
   }
   .big-text .t-sm { font-size: 1.125rem; line-height: 1.75rem; }
   .big-text .t-xs { font-size: 1rem; line-height: 1.5rem; }
@@ -164,14 +156,23 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
   @media (hover: hover) { .lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); } .lift:hover .img-zoom { transform: scale(1.04); } }
   .press { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), box-shadow var(--dur-base); }
   .press:active { transform: scale(.98); }
-  a:focus-visible, button:focus-visible { outline: 2px solid #15803D; outline-offset: 2px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid #4ADE80; outline-offset: 2px; }
   /* The title starts just below the faded flag, like the app's place page */
   #view { padding-top: var(--flag-clear); }
   /* Small logo on the flag, the same one the app shows. Tapping it goes Home. */
-  .mini-logo { position: absolute; z-index: 20; top: .75rem; left: 48%; transform: translateX(-50%); width: 150px; height: 150px; border-radius: 9999px; }
+  .mini-logo { position: absolute; z-index: 20; top: .75rem; left: 50%; transform: translateX(-50%); width: 150px; height: 150px; border-radius: 9999px; background: radial-gradient(circle, rgba(12,20,15,.82) 52%, rgba(12,20,15,0) 71%); }
   .mini-logo.press:active { transform: translateX(-50%) scale(.96); }
   .mini-logo svg { width: 100%; height: 100%; }
-  @media (min-width: 768px) { .mini-logo { left: calc(50% - 12px); width: 160px; height: 160px; } }
+  @media (min-width: 768px) { .mini-logo { width: 160px; height: 160px; } }
+  /* Waving flag (flag.js draws it); the still flag above is only the fallback */
+  canvas[data-flag] { background: none !important; }
+  canvas.hero-flag { width: 100%; }
+  .page-flag { display: none; position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 19 / 10; pointer-events: none; z-index: 0; opacity: .62;
+    -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%); mask-image: linear-gradient(to bottom, #000 25%, transparent 100%); }
+  #app.flag-live .page-flag { display: block; }
+  #app.flag-live::before { display: none; }
+  #app.is-home .page-flag { display: none; }
+  @media (min-width: 768px) { .page-flag { left: 50%; width: min(100%, 620px); transform: translateX(-50%); } }
   h1, h2, h3 { text-wrap: balance; } p { text-wrap: pretty; }
   @media (min-width: 768px) {
     :root { --flag-clear: 230px; }
@@ -186,12 +187,12 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 </head>
 <body class="font-sans"${bodyAttrs}>
 <div id="app" class="flag-bg big-text">
+  <canvas class="page-flag" data-flag aria-hidden="true"></canvas>
   <a href="/" class="mini-logo press" aria-label="Local America home">
-    <svg viewBox="100 100 800 800" class="contrast-150 brightness-90" aria-hidden="true">
+    <svg viewBox="100 100 800 800" aria-hidden="true">
       <defs>
         <filter id="mini-logo-bg-off" color-interpolation-filters="sRGB">
-          <feColorMatrix type="matrix" values="0 0 0 0 0.106 0 0 0 0 0.137 0 0 0 0 0.118 6 6 6 0 -4.2"/>
-          <feMorphology operator="dilate" radius="3"/>
+          <feColorMatrix type="matrix" values="1.05 0 0 0 0 0 1.05 0 0 0 0 0 1.05 0 0 6 6 6 0 -4.2"/>
         </filter>
       </defs>
       <image href="${LOGO}" x="0" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMid meet" filter="url(#mini-logo-bg-off)"/>
@@ -200,13 +201,13 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 
   <main id="view" class="relative z-10 mx-auto max-w-3xl px-5 pb-16">
   ${body}
-  <footer class="mt-10 space-y-3 border-t border-black/5 pt-6 t-sm text-secondary">
+  <footer class="mt-10 space-y-3 border-t border-white/10 pt-6 t-sm text-secondary">
     <p>Coordinates get you close, not always exact. Finding the spot is part of the fun.</p>
     <p>Use this app as a starting point, never as your only navigation source.</p>
     <div class="flex flex-wrap gap-x-6 gap-y-2">
-      <a href="/#/about/contact" class="font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Contact</a>
-      <a href="/#/privacy" class="font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Privacy</a>
-      <a href="/#/safety" class="inline-flex items-center gap-2 font-medium text-primary underline decoration-black/20 underline-offset-4 hover:decoration-current">Read Safety &amp; Terms ${icon('arrow', 'ico-sm')}</a>
+      <a href="/#/about/contact" class="font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Contact</a>
+      <a href="/#/privacy" class="font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Privacy</a>
+      <a href="/#/safety" class="inline-flex items-center gap-2 font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">Read Safety &amp; Terms ${icon('arrow', 'ico-sm')}</a>
     </div>
   </footer>
   </main>
@@ -244,13 +245,13 @@ function exploreBox(picks) {
   return `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${picks.map((x) => `<a href="/places/${esc(x.slug)}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-white shadow-card">
+        ${picks.map((x) => `<a href="/places/${esc(x.slug)}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
           <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset">
             <img loading="lazy" src="${esc(S.sizedUrl(x.photo, 640))}" alt="${esc(x.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
             <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white">${esc(x.name)}</h3>
           </div>
-          <div class="p-3"><span class="inline-flex items-center gap-1 text-[13px] font-semibold leading-tight ${x.free ? 'text-freeblue' : 'text-black'}">${icon(x.free ? 'unlock' : 'lock', 'ico-xs')}<span>${x.free ? 'Free access' : 'Paid access'}</span></span></div>
+          <div class="p-3"><span class="inline-flex items-center gap-1 text-[13px] font-semibold leading-tight ${x.free ? 'text-freeblue' : 'text-paid'}">${icon(x.free ? 'unlock' : 'lock', 'ico-xs')}<span>${x.free ? 'Free access' : 'Paid access'}</span></span></div>
         </a>`).join('')}
       </div>
       <a href="/" class="${btnSecondary} mt-4 w-full">Explore more ${icon('arrow', 'ico-sm')}</a>
@@ -263,7 +264,7 @@ function placeBody(p, photos, sample, near, explore) {
   const label = S.catLabel(p.category);
   const gps = hasGps(p);
 
-  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paidgreen'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
+  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paid'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
   const roadLabel = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${road.tone}">${icon(road.icon, 'ico-sm')}<span>${road.label}</span></span>`;
 
   const photoGrid = photos.length ? `
@@ -284,14 +285,14 @@ function placeBody(p, photos, sample, near, explore) {
   const notes = p.description.trim();
 
   const unlockBox = gps ? `
-    <section data-clarity-mask="true" class="rounded-card bg-white p-5 shadow-card sm:p-6">
+    <section data-clarity-mask="true" class="rounded-card bg-raised p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${p.latitude}, ${p.longitude}</p>
       <button type="button" data-act="maps" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
     </section>` : `
-    <section class="rounded-card bg-white p-5 shadow-card sm:p-6">
+    <section class="rounded-card bg-gradient-to-b from-[#1B2D21] to-[#131D16] p-5 shadow-card ring-1 ring-inset ring-[#4ADE80]/20 sm:p-6">
       <div class="flex items-center gap-3">
-        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accenthover">${icon('lock', 'ico-md')}</span>
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
       <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span> ${road.detail}</p>
