@@ -120,6 +120,10 @@
   /* The two full-screen video players (they take turns so the next one can slide in) */
   .vvclip { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
   .vvclip.anim { transition: transform 300ms var(--ease-out); }
+  /* Smaller tiles on the Videos page: 3 across on phones */
+  .video-sm { border-radius: 14px; }
+  .video-sm > span > span { width: 2.5rem; height: 2.5rem; }
+  .video-sm > span > span svg { width: 1.25rem; height: 1.25rem; }
 
   /* ---- Modern look: motion, depth, feedback ---- */
   .lift { transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
@@ -1468,7 +1472,7 @@ function viewPrivacy() {
 // ================= VIDEOS (TikTok videos from @local_america, stored in Cloudflare R2, bucket "localamerica-videos") =================
 // The list lives in videos.json: [{ "file": "<filename in the bucket>", "place": <place id, optional> }, ...], newest first.
 // A video with a "place" shows on that place's page, and its full-screen player gets a place tag (pin, name, arrow, optional "area" line).
-const VIDEO_BATCH = 6;
+const VIDEO_BATCH = 12;
 // Videos are served from Cloudflare R2 (bucket localamerica-videos, public r2.dev address) since Nov 26, 2026; new videos go there too.
 const VIDEO_BASE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/';
 const vid = { list: null, place: {}, area: {}, failed: false, shown: VIDEO_BATCH, loading: false };
@@ -1495,7 +1499,7 @@ function placeVideo(id) {
 // Small tile: a still from the start of the video (the "#t=0.1" makes phones show that frame instead of black).
 // Tapping it opens the full-screen player.
 // n: the video's number (1, 2, 3...), shown in the corner only to the signed-in owner, so he can say "video 3"
-const videoCard = (file, n) => videoTile(file, 'aspect-[4/5]', false, n);
+const videoCard = (file, n) => videoTile(file, 'aspect-[4/5] video-sm', false, n);
 const videoTile = (file, shape, solo, n) => `
   <button type="button" data-act="vv-open" data-f="${file}"${solo ? ' data-solo="1"' : ''} aria-label="Play video" class="lift press relative block ${shape} w-full min-w-0 overflow-hidden rounded-tile bg-black shadow-card">
     <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" src="${VIDEO_BASE}${file}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
@@ -1653,10 +1657,10 @@ function viewVideos() {
   loadVideos();
   let body;
   if (vid.failed) body = `<p class="t-sm text-errink">We couldn’t load the videos.</p>`;
-  else if (!vid.list) body = `<div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">${'<div class="skel aspect-[4/5] rounded-tile"></div>'.repeat(4)}</div>`;
+  else if (!vid.list) body = `<div class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6">${'<div class="skel aspect-[4/5] rounded-xl"></div>'.repeat(6)}</div>`;
   else if (!vid.list.length) body = `<p class="t-base text-secondary">Videos are coming soon.</p>`;
   else body = `
-    <div id="videoGrid" class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">${vid.list.slice(0, vid.shown).map((f, i) => videoCard(f, i + 1)).join('')}</div>
+    <div id="videoGrid" class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-3 lg:grid-cols-6">${vid.list.slice(0, vid.shown).map((f, i) => videoCard(f, i + 1)).join('')}</div>
     ${vid.list.length > vid.shown ? `<div class="mt-6 text-center"><button type="button" data-act="more-videos" class="${btnSecondary}">Show more videos</button></div>` : ''}`;
   return `
   <section class="space-y-6 text-primary">
