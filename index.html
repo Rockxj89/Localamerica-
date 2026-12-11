@@ -55,7 +55,7 @@
       line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
       okweak: '#14301F', okink: '#86D9A2',
       infoweak: '#13283A', infoink: '#96C7EE',
-      warnweak: '#2E2614', warnink: '#EBC57F',
+      warnweak: '#33220F', warnink: '#F5A962',
       errweak: '#3A1A17', errink: '#F58C7F',
       // Colored words for the access and road labels (no highlighted background)
       freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466',
@@ -152,7 +152,7 @@
   .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2;
     animation: hero-drift 18s var(--ease-out) both; }
   @keyframes hero-drift { from { transform: scale(1.12); } to { transform: scale(1.02); } }
-  .hero .hero-flag { z-index: -1; opacity: .5; mix-blend-mode: soft-light; }
+  .hero .hero-flag { z-index: -1; opacity: .5; }
   .hero-shade { position: absolute; inset: 0; z-index: -1;
     background: linear-gradient(to bottom, rgba(12,20,15,.55) 0%, rgba(12,20,15,.1) 28%, rgba(12,20,15,.35) 55%, rgba(12,20,15,.92) 86%, #0C140F 100%); }
   .hero-logo { filter: drop-shadow(0 6px 24px rgba(0,0,0,.55)); }
@@ -931,7 +931,7 @@ function locMessage(idleText) {
 // size: Home passes a smaller size so places show on a phone's first screen.
 function logoSvg(matrix, size = 'max-w-[38rem]') {
   return `
-  <header class="-mx-4 flex justify-center pt-2 sm:mx-0">
+  <header class="-mx-4 flex justify-center pt-2 sm:mx-0" style="background: radial-gradient(closest-side, rgba(12,20,15,.85) 62%, rgba(12,20,15,0) 100%);">
     <svg viewBox="100 100 800 800" class="aspect-square w-full ${size}" role="img" aria-label="Local America logo">
       <defs>
         <filter id="logo-bg-off" color-interpolation-filters="sRGB">

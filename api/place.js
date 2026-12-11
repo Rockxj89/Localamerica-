@@ -113,7 +113,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
       page: '#0C140F', raised: '#16211A', inset: '#1B2820',
       line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
       okweak: '#14301F', okink: '#86D9A2', infoweak: '#13283A', infoink: '#96C7EE',
-      warnweak: '#2E2614', warnink: '#EBC57F', errweak: '#3A1A17', errink: '#F58C7F',
+      warnweak: '#33220F', warnink: '#F5A962', errweak: '#3A1A17', errink: '#F58C7F',
       freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466'
     }
   } } };
