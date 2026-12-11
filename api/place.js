@@ -109,7 +109,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
     },
     colors: {
       accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#166534', warn: '#F5A524',
-      primary: '#1B231E', secondary: '#3F4A43', tertiary: '#5C675F',
+      primary: '#1E4A2E', secondary: '#3E5A47', tertiary: '#566B5C',
       page: '#f7f9fa', raised: '#FFFFFF', inset: '#EDF1EA',
       line: '#D3DBD0', lineweak: '#E3E9E0', linestrong: '#AFBBAD',
       okweak: '#E3F0E4', okink: '#1D5B2E', infoweak: '#E2EDF3', infoink: '#1F4B66',
@@ -127,7 +127,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
     --flag-clear: 47vw;
   }
   html, body { background: #f7f9fa; }
-  body { -webkit-tap-highlight-color: transparent; color: #1B231E; }
+  body { -webkit-tap-highlight-color: transparent; color: #1E4A2E; }
   .flag-bg { position: relative; isolation: isolate; min-height: 100dvh; background: #f7f9fa; }
   .flag-bg::before {
     content: ""; position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 19 / 10;
