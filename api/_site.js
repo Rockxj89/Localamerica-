@@ -95,6 +95,12 @@ async function loadPlaces() {
   return places;
 }
 
+// Quick facts for one place (cell signal, night sky, closest town). No coordinates.
+async function loadFacts(locationId) {
+  const rows = await rest(`poi_place_facts?select=cell,sky,near_town&location_id=eq.${Number(locationId)}`);
+  return rows[0] || null;
+}
+
 async function loadPhotos(locationId) {
   const id = Number(locationId);
   if (!Number.isInteger(id)) return [];
@@ -202,6 +208,6 @@ const photoLabel = (p, town) => `${catSingular(p.category)} near ${town}, Missou
 
 module.exports = {
   SITE, toSlug, catLabel, catUrl, CATEGORY_SLUGS, CATEGORY_DESCRIPTIONS, photoUrl, sizedUrl,
-  loadPlaces, loadPhotos, byTypeThenNumber,
+  loadPlaces, loadPhotos, loadFacts, byTypeThenNumber,
   TOWNS, NEAR_MILES, PER_TYPE, roundMiles, loadTownDistances, loadNearestTowns, loadAllPhotos, catSingular, photoLabel
 };

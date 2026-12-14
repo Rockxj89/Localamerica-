@@ -103,6 +103,7 @@
   .ico { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
   .ico-md { width: 1.25rem; height: 1.25rem; }
   .ico-sm { width: 1rem; height: 1rem; }
+  .heart-on { fill: currentColor; }
   .ico-xs { width: .875rem; height: .875rem; }
   /* Round dark buttons in the full-screen photo viewer */
   .pvb { display: flex; width: 2.75rem; height: 2.75rem; align-items: center; justify-content: center; border-radius: 9999px; background: rgba(0,0,0,.6); color: #fff; }
@@ -306,6 +307,10 @@ const CFG = {
 
 // ================= ICONS (same set as the Glide guide) =================
 const ICON_PATHS = {
+  signal: '<path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   house: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   nav: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
   book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
@@ -744,9 +749,11 @@ async function startUnlock(id) {
 async function loadData() {
   sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
   flushPendingEvents();
-  const [l, p] = await Promise.all([
+  const [l, p, f] = await Promise.all([
     sb.from('poi_public_locations').select('*').order('name').range(0, 999),
-    sb.from('poi_public_photos').select('*').order('id').range(0, 4999)
+    sb.from('poi_public_photos').select('*').order('id').range(0, 4999),
+    // Quick facts (cell, night sky, nearest town): optional extra, the app works without them
+    sb.from('poi_place_facts').select('location_id,cell,sky,near_town').range(0, 999).then((r) => r, () => ({ data: [] }))
   ]);
   if (l.error) throw new Error('Could not load places: ' + l.error.message);
   if (p.error) throw new Error('Could not load photos: ' + p.error.message);
@@ -755,6 +762,8 @@ async function loadData() {
   state.locs = (l.data || []).sort((a, b) => (a.category || '').localeCompare(b.category || '') || (placeNum(a.name) - placeNum(b.name)) || (a.name || '').localeCompare(b.name || ''));
   state.photos = {};
   (p.data || []).forEach((ph) => { (state.photos[ph.location_id] ||= []).push(ph); });
+  state.facts = {};
+  ((f && f.data) || []).forEach((x) => { state.facts[x.location_id] = x; });
 
   const map = {};
   state.locs.forEach((loc) => {
@@ -901,13 +910,64 @@ function distanceUi(l) {
 
 const btnTile = `${btnBase.replace('whitespace-nowrap', '').replace('text-base ', '')} h-11 gap-1.5 px-3.5 text-sm bg-actionblue text-white shadow-btn hover:bg-actionbluehover`;
 
+// Saved places: kept only in this browser (like unlocks), no account
+const saved = (() => {
+  let ids = [];
+  try { ids = JSON.parse(localStorage.getItem('la_saved') || '[]').map(String).filter((x) => /^\d{1,9}$/.test(x)).slice(0, 500); } catch (e) {}
+  const set = new Set(ids);
+  const store = () => { try { localStorage.setItem('la_saved', JSON.stringify([...set])); } catch (e) {} };
+  return { has: (id) => set.has(String(id)), list: () => [...set], toggle: (id) => { id = String(id); set.has(id) ? set.delete(id) : set.add(id); store(); return set.has(id); } };
+})();
+const saveBtn = (l, onPhoto) => {
+  const on = saved.has(l.id);
+  return onPhoto
+    ? `<button type="button" data-act="save" data-id="${l.id}" aria-pressed="${on}" aria-label="${on ? 'Remove from saved: ' : 'Save '}${esc(l.name)}" class="press absolute right-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/45 backdrop-blur-sm ${on ? 'text-[#F27466]' : 'text-white'}">${icon('heart', on ? 'ico-md heart-on' : 'ico-md')}</button>`
+    : `<button type="button" data-act="save" data-id="${l.id}" aria-pressed="${on}" class="press inline-flex min-h-11 items-center gap-2 t-sm font-semibold ${on ? 'text-[#F27466]' : 'text-primary'}">${icon('heart', on ? 'ico-sm heart-on' : 'ico-sm')}${on ? 'Saved' : 'Save'}</button>`;
+};
+
+// Quick facts: worked out from public maps (FCC 4G coverage, the 2025 night-sky atlas, the app's towns). No coordinates.
+const WATER_TYPES = ['Swimming holes', 'Frog ponds', 'Water crossings'];
+const CELL_FACT = {
+  car: { v: '4G while driving', t: 'text-okink' },
+  still: { v: 'Weak 4G, standing still', t: 'text-warnink' },
+  none: { v: 'No 4G reported', t: 'text-roadred' }
+};
+const SKY_FACT = {
+  'very-dark': { v: 'Very dark', t: 'text-freeblue' },
+  dark: { v: 'Dark', t: 'text-freeblue' },
+  fair: { v: 'Some glow', t: 'text-secondary' },
+  glow: { v: 'Town glow', t: 'text-secondary' }
+};
+function quickFacts(l) {
+  const f = state.facts && state.facts[l.id];
+  const road = roadInfo(l);
+  const vehicle = road === ROAD.walk ? 'On foot' : road === ROAD.easy ? 'Any vehicle' : 'High clearance or 4WD';
+  const items = [[road.icon, 'Getting in', vehicle, road.tone]];
+  if (f && CELL_FACT[f.cell]) items.push(['signal', 'Cell signal', CELL_FACT[f.cell].v, CELL_FACT[f.cell].t]);
+  if (f && SKY_FACT[f.sky]) items.push(['moon', 'Night sky', SKY_FACT[f.sky].v, SKY_FACT[f.sky].t]);
+  if (f && f.near_town) items.push(['pin', 'Closest town', f.near_town, 'text-primary']);
+  if (WATER_TYPES.includes(l.category)) items.push(['drop', 'Water', 'On the water', 'text-freeblue']);
+  return `
+    <section aria-label="Quick facts">
+      <div class="grid grid-cols-2 gap-x-5 gap-y-5 border-y border-white/10 py-5 sm:grid-cols-${Math.min(items.length, 5)}">
+        ${items.map(([ic, k, v, tone]) => `
+        <div class="flex min-w-0 items-start gap-3">
+          <span class="mt-0.5 shrink-0 ${tone}">${icon(ic, 'ico-md')}</span>
+          <div class="min-w-0"><p class="text-xs font-semibold uppercase tracking-[.12em] text-tertiary">${k}</p><p class="mt-1 text-[17px] font-semibold leading-snug ${tone}">${esc(v)}</p></div>
+        </div>`).join('')}
+      </div>
+      ${f ? `<p class="mt-2 t-xs text-tertiary">Cell from the FCC coverage map, all carriers, as they report it. Plan for no signal anyway.</p>` : ''}
+    </section>`;
+}
+
 function cardHtml(l) {
   const ph = state.photos[l.id]?.[0];
   const du = distanceUi(l);
   const src = ph ? sizedUrl(ph.object_key, 640) : '';
   const full = ph ? photoUrl(ph.object_key) : '';
   return `
-  <article class="lift flex min-w-0 select-none flex-col overflow-hidden rounded-tile bg-raised shadow-card">
+  <article class="lift relative flex min-w-0 select-none flex-col overflow-hidden rounded-tile bg-raised shadow-card">
+    ${saveBtn(l, true)}
     <a href="#/p/${l.id}" aria-label="Open ${esc(l.name)} details" class="relative block aspect-[4/5] min-w-0 overflow-hidden bg-inset md:aspect-[3/2]">
       ${src
         ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(l.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">`
@@ -916,7 +976,7 @@ function cardHtml(l) {
       <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white md:p-4 md:text-xl">${esc(l.name)}</h3>
     </a>
     <div class="flex min-w-0 flex-1 flex-col gap-2 p-3 md:p-4">
-      <div class="flex flex-col items-start gap-1.5">${accessBadge(l, true)}${roadBadge(l, true)}</div>
+      <div class="flex flex-col items-start gap-1.5">${accessBadge(l, true)}${roadBadge(l, true)}${state.facts?.[l.id]?.near_town ? `<span class="inline-flex items-center gap-1 text-[13px] font-semibold leading-tight text-secondary">${icon('pin', 'ico-xs')}Near ${esc(state.facts[l.id].near_town)}</span>` : ''}</div>
       ${hasCoords(l) ? `<span data-clarity-mask="true" class="inline-flex flex-wrap items-center gap-x-1 t-xs text-secondary tabular-nums">${icon('pin', 'ico-xs')}<span>GPS:</span><span class="select-text" title="Long-press the coordinates to copy them">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</span></span>` : ''}
       <div class="hidden md:block"><p class="clamp3 t-sm text-secondary">${esc(excerpt(l.description))}</p></div>
       <div class="mt-auto min-w-0 pt-1">
@@ -1118,6 +1178,11 @@ function viewHome() {
         ${townsTile()}
       </div>
     </section>
+    ${(() => { const mine = saved.list().map((id) => state.locs.find((x) => String(x.id) === id)).filter(Boolean); return mine.length ? `
+    <section aria-label="Your saved places">
+      ${head('Saved', mine.length)}
+      ${cardGrid(mine.slice(0, 8))}
+    </section>` : ''; })()}
     ${groups.filter((g) => g.cats.length).map((g) => `
     <section>
       ${head(g.title, g.cats.reduce((n, c) => n + c.count, 0))}
@@ -1274,7 +1339,7 @@ function viewPlace(id) {
       </nav>
       <header class="space-y-4">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">${accessBadge(l)}${roadBadge(l)}</div>
-        <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(l.name)}</h1>
+        <div class="flex items-start justify-between gap-3"><h1 class="min-w-0 font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(l.name)}</h1><div class="shrink-0 pt-1">${saveBtn(l, false)}</div></div>
         ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coords}</span></span></div>` : ''}
       </header>
     </div>
@@ -1303,6 +1368,8 @@ function viewPlace(id) {
 
     ${pvid ? `
     <section>${videoTile(pvid, 'aspect-[16/10]', true)}</section>` : ''}
+
+    ${quickFacts(l)}
 
     <section>
       <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary">Field notes</h2>
@@ -1935,6 +2002,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'vv-next') return vvGo(1);
   if (act === 'more') { state.shown += CFG.PAGE_SIZE; return render(); }
   if (act === 'buy') { location.hash = `#/p/${el.dataset.id}`; return; }
+  if (act === 'save') { e.preventDefault(); const on = saved.toggle(el.dataset.id); toast(on ? 'Saved. Find it on Home.' : 'Removed from saved'); return render(); }
   if (act === 'dist') {
     // First tap: find the phone and show road miles on every card
     if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
