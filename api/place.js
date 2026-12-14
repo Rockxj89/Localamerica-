@@ -28,6 +28,9 @@ const LOGO = '/Notes_261110_202947_da0.jpg';
 
 // Icons (same drawings as the app)
 const ICON_PATHS = {
+  signal: '<path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   unlock: '<circle cx="12" cy="16" r="1"/><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
@@ -259,7 +262,28 @@ function exploreBox(picks) {
 }
 
 // ---------- one place ----------
-function placeBody(p, photos, sample, near, explore) {
+// Quick facts (same as the app)
+const WATER_TYPES = ['Swimming holes', 'Frog ponds', 'Water crossings'];
+const CELL_FACT = { car: ['4G while driving', 'text-okink'], still: ['Weak 4G, standing still', 'text-warnink'], none: ['No 4G reported', 'text-roadred'] };
+const SKY_FACT = { 'very-dark': ['Very dark', 'text-freeblue'], dark: ['Dark', 'text-freeblue'], fair: ['Some glow', 'text-secondary'], glow: ['Town glow', 'text-secondary'] };
+function quickFacts(p, f) {
+  const road = roadInfo(p);
+  const vehicle = road === ROAD.walk ? 'On foot' : road === ROAD.easy ? 'Any vehicle' : 'High clearance or 4WD';
+  const items = [[road.icon, 'Getting in', vehicle, road.tone]];
+  if (f && CELL_FACT[f.cell]) items.push(['signal', 'Cell signal', CELL_FACT[f.cell][0], CELL_FACT[f.cell][1]]);
+  if (f && SKY_FACT[f.sky]) items.push(['moon', 'Night sky', SKY_FACT[f.sky][0], SKY_FACT[f.sky][1]]);
+  if (f && f.near_town) items.push(['pin', 'Closest town', f.near_town, 'text-primary']);
+  if (WATER_TYPES.includes(p.category)) items.push(['drop', 'Water', 'On the water', 'text-freeblue']);
+  return `
+    <section aria-label="Quick facts">
+      <div class="grid grid-cols-2 gap-x-5 gap-y-5 border-y border-white/10 py-5">
+        ${items.map(([ic, k, v, tone]) => `<div class="flex min-w-0 items-start gap-3"><span class="mt-0.5 shrink-0 ${tone}">${icon(ic, 'ico-md')}</span><div class="min-w-0"><p class="text-xs font-semibold uppercase tracking-[.12em] text-tertiary">${k}</p><p class="mt-1 text-[17px] font-semibold leading-snug ${tone}">${esc(v)}</p></div></div>`).join('')}
+      </div>
+      ${f ? '<p class="mt-2 t-xs text-tertiary">Cell from the FCC coverage map, all carriers, as they report it. Plan for no signal anyway.</p>' : ''}
+    </section>`;
+}
+
+function placeBody(p, photos, sample, near, explore, facts = null) {
   const road = roadInfo(p);
   const label = S.catLabel(p.category);
   const gps = hasGps(p);
@@ -323,6 +347,7 @@ function placeBody(p, photos, sample, near, explore) {
     </div>
     ${photoGrid}
     ${videoBox}
+    ${quickFacts(p, facts)}
     <section>
       <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary">Field notes</h2>
       <p class="mt-4 whitespace-pre-line t-base leading-7 text-secondary">${notes ? esc(notes) : 'No field notes have been added for this location yet.'}</p>
@@ -385,6 +410,8 @@ module.exports = async (req, res) => {
   // Closest town, for photo labels and Google's hidden labels (rounded miles, no coordinates)
   let near = null;
   try { near = (await S.loadNearestTowns())[p.id] || null; } catch (e) { console.error(e); }
+  let facts = null;
+  try { facts = await S.loadFacts(p.id); } catch (e) { console.error(e); }
   let explore = [];
   try { explore = pickExplore(places, await S.loadAllPhotos(), p.id); } catch (e) { console.error(e); }
 
@@ -420,7 +447,7 @@ module.exports = async (req, res) => {
 
   const html = frame({
     title, description, canonical, image, jsonLd,
-    body: placeBody(p, photos, sample, near, explore),
+    body: placeBody(p, photos, sample, near, explore, facts),
     bodyAttrs: ` data-place-id="${Number(p.id)}"`
   });
   send(res, 200, html, 'public, max-age=0, s-maxage=300, stale-while-revalidate=60');

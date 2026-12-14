@@ -193,6 +193,33 @@
   .mk-go { z-index: 5; } .mk-mypin { z-index: 4; } .mk-pin { z-index: 3; } .mk-stop { z-index: 7; }
   body.trip-tap .maplibregl-marker:not(.mk-stop) { pointer-events: none; }
   body.trip-tap .maplibregl-canvas-container { cursor: crosshair; }
+
+  /* Dec 14, 2026: the app's dark forest look (same colors as Home and place pages: #0C140F, cream #F2ECDF, tan #D9C397) */
+  :root { --ink: #F2ECDF; --muted: #C3CBBE; --tan: #F2ECDF; --glass: rgba(12,20,15,.9); --line: rgba(217,195,151,.22); }
+  body { background: #0C140F; color: #F2ECDF; }
+  header { background: #0C140F; color: #F2ECDF; }
+  header a { color: #F2ECDF; }
+  #map { background: #0C140F; }
+  body:not(.locked) header a, body:not(.locked) #find, #find-res, .mini, .fab, #north, #note, .key, #planbar, #creds { background: var(--glass); border-color: var(--line); color: #F2ECDF; }
+  .mini[aria-expanded="true"], #lay-btn[aria-expanded="true"], #trip-btn[aria-expanded="true"] { color: #D9C397; }
+  :is(#panel, #trip) { background: #0F1A13 !important; color: #F2ECDF; border-color: var(--line); }
+  #panel .sec-h { border-bottom-color: rgba(255,255,255,.08); }
+  #panel .sec-h .ic, :is(#panel, #trip, #planbar) .chip, .tbtn, #trip input[type=text], #trip textarea, #planbar input { background: #16241B; border-color: rgba(217,195,151,.25); }
+  .tbtn.pri, .pop a.btn, .pop .acts button.go { background: #15803d; border-color: #15803d; color: #fff; }
+  .maplibregl-popup-content { background: #0F1A13; color: #F2ECDF; box-shadow: 0 6px 24px rgba(0,0,0,.6); border: 1px solid var(--line); }
+  .maplibregl-popup-close-button { color: #C3CBBE; }
+  .maplibregl-popup-anchor-top .maplibregl-popup-tip, .maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: #0F1A13; }
+  .maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: #0F1A13; }
+  .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: #0F1A13; }
+  .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: #0F1A13; }
+  .pop .small { color: #C3CBBE; }
+  .pop .acts button { background: #16241B; border-color: rgba(217,195,151,.3); color: #F2ECDF; }
+  .pop img.ph { background: #16241B; }
+  .maplibregl-ctrl-group { background: var(--glass); border: 1px solid var(--line); }
+  .maplibregl-ctrl-group button + button { border-top-color: rgba(255,255,255,.08); }
+  .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(.92) sepia(.15); }
+  .maplibregl-ctrl-attrib { background: rgba(12,20,15,.7); color: #C3CBBE; }
+  .maplibregl-ctrl-attrib a { color: #F2ECDF; }
 </style>
 </head>
 <body>
