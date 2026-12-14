@@ -749,9 +749,11 @@ async function startUnlock(id) {
 async function loadData() {
   sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
   flushPendingEvents();
-  const [l, p] = await Promise.all([
+  const [l, p, f] = await Promise.all([
     sb.from('poi_public_locations').select('*').order('name').range(0, 999),
-    sb.from('poi_public_photos').select('*').order('id').range(0, 4999)
+    sb.from('poi_public_photos').select('*').order('id').range(0, 4999),
+    // Quick facts (cell, night sky, nearest town): optional extra, the app works without them
+    sb.from('poi_place_facts').select('location_id,cell,sky,near_town').range(0, 999).then((r) => r, () => ({ data: [] }))
   ]);
   if (l.error) throw new Error('Could not load places: ' + l.error.message);
   if (p.error) throw new Error('Could not load photos: ' + p.error.message);
@@ -760,12 +762,8 @@ async function loadData() {
   state.locs = (l.data || []).sort((a, b) => (a.category || '').localeCompare(b.category || '') || (placeNum(a.name) - placeNum(b.name)) || (a.name || '').localeCompare(b.name || ''));
   state.photos = {};
   (p.data || []).forEach((ph) => { (state.photos[ph.location_id] ||= []).push(ph); });
-  // Quick facts (cell, night sky, nearest town): optional extra, the app works without them
   state.facts = {};
-  try {
-    const f = await sb.from('poi_place_facts').select('location_id,cell,sky,near_town').range(0, 999);
-    (f.data || []).forEach((x) => { state.facts[x.location_id] = x; });
-  } catch (e) {}
+  ((f && f.data) || []).forEach((x) => { state.facts[x.location_id] = x; });
 
   const map = {};
   state.locs.forEach((loc) => {
@@ -945,11 +943,9 @@ function quickFacts(l) {
   const road = roadInfo(l);
   const vehicle = road === ROAD.walk ? 'On foot' : road === ROAD.easy ? 'Any vehicle' : 'High clearance or 4WD';
   const items = [[road.icon, 'Getting in', vehicle, road.tone]];
-  if (f) {
-    items.push(['signal', 'Cell signal', CELL_FACT[f.cell].v, CELL_FACT[f.cell].t]);
-    items.push(['moon', 'Night sky', SKY_FACT[f.sky].v, SKY_FACT[f.sky].t]);
-    if (f.near_town) items.push(['pin', 'Closest town', f.near_town, 'text-primary']);
-  }
+  if (f && CELL_FACT[f.cell]) items.push(['signal', 'Cell signal', CELL_FACT[f.cell].v, CELL_FACT[f.cell].t]);
+  if (f && SKY_FACT[f.sky]) items.push(['moon', 'Night sky', SKY_FACT[f.sky].v, SKY_FACT[f.sky].t]);
+  if (f && f.near_town) items.push(['pin', 'Closest town', f.near_town, 'text-primary']);
   if (WATER_TYPES.includes(l.category)) items.push(['drop', 'Water', 'On the water', 'text-freeblue']);
   return `
     <section aria-label="Quick facts">
