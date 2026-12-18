@@ -13,6 +13,10 @@
   ],
   "rewrites": [
     {
+      "source": "/about",
+      "destination": "/api/about"
+    },
+    {
       "source": "/:slug(camp|swimming|views|bluffs|forgotten|frogs|legends|buildings|dead-ends|mud|hiking|popular|rocks|wheeling|unmarked|yardage|long-shot)",
       "destination": "/api/category?c=:slug"
     },
