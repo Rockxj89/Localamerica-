@@ -178,3 +178,16 @@ test('Clarity: loaded on public pages only, with every GPS spot masked', () => {
   const js = fs.readFileSync(path.join(ROOT, 'clarity.js'), 'utf8');
   assert.ok(/la_owner/.test(js), "the owner's browser is never recorded");
 });
+
+test('the About page is a plain page with no coordinates, and is in the page list', async () => {
+  const r = await call('about', {});
+  assert.equal(r.status, 200);
+  assert.ok(r.body.includes('<h1') && r.body.includes('About Local America'));
+  assert.ok(r.body.includes('<link rel="canonical" href="https://localamerica.us/about">'));
+  assert.ok(r.body.includes('4 places on public land'), 'place count missing');
+  assert.ok(!S.hasAnyCoordinates(r.body), 'the About page has coordinates');
+  assert.ok(!S.CAVE_WORD.test(r.body), 'the About page mentions caves');
+  assert.ok(!/\bguide\b/i.test(r.body), 'the About page calls Local America a guide');
+  const map = await call('sitemap', {});
+  assert.ok(map.body.includes('<loc>https://localamerica.us/about</loc>'));
+});

@@ -31,6 +31,7 @@ module.exports = async (req, res) => {
   const img = (k) => `  <image:image><image:loc>${xmlEsc(S.SITE + S.sizedUrl(k, 1080))}</image:loc></image:image>`;
   const entries = [
     { loc: S.SITE + '/' },
+    { loc: S.SITE + '/about' },
     { loc: S.SITE + '/near' },
     ...S.TOWNS.map((t) => ({ loc: `${S.SITE}/near/${t.slug}` })),
     ...typePages,
