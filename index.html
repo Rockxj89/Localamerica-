@@ -193,6 +193,33 @@
 </style>
 </head>
 <body class="font-sans">
+<!-- Plain links for readers that don't run the app (some AI tools). The app itself never shows this.
+     api/category.js swaps the part between the LINKS markers for that place type's own place links. -->
+<noscript>
+  <nav aria-label="Places">
+  <!--LINKS-->
+  <ul>
+    <li><a href="/near">Towns</a></li>
+    <li><a href="/frogs">Frog ponds</a></li>
+    <li><a href="/swimming">Swimming holes</a></li>
+    <li><a href="/popular">Popular locations</a></li>
+    <li><a href="/unmarked">Unmarked trails</a></li>
+    <li><a href="/wheeling">Wheeling</a></li>
+    <li><a href="/dead-ends">Dead-end trails</a></li>
+    <li><a href="/mud">Mud holes &amp; trails</a></li>
+    <li><a href="/camp">Campsites</a></li>
+    <li><a href="/bluffs">Rappelling bluffs</a></li>
+    <li><a href="/views">Scenic views</a></li>
+    <li><a href="/hiking">Hiking Trails</a></li>
+    <li><a href="/forgotten">Forgotten grounds</a></li>
+    <li><a href="/long-shot">Long Shot Fields</a></li>
+    <li><a href="/legends">Legends &amp; lore</a></li>
+    <li><a href="/buildings">Buildings &amp; stores</a></li>
+    <li><a href="/trails.html">Map</a></li>
+  </ul>
+  <!--/LINKS-->
+  </nav>
+</noscript>
 
 <div id="app" class="flag-bg big-text">
   <canvas class="page-flag" data-flag aria-hidden="true"></canvas>
@@ -472,6 +499,12 @@ const CATEGORY_SLUGS = {
 // Old links (#/c/yardage) still open the renamed place type
 const OLD_CAT_SLUGS = { yardage: 'long-shot', rocks: 'wheeling' };
 const catSlug = (c) => CATEGORY_SLUGS[c] || toSlug(c);
+// Real web addresses behind tiles, so Google and AI tools can follow them (they treat #/ links as the same page).
+// Inside the app a tap still just switches screens (data-go, handled under EVENTS), exactly as before.
+// Place types with their own page (api/category.js); any other type keeps its in-app link.
+const CAT_PAGES = new Set(['camp', 'swimming', 'views', 'bluffs', 'forgotten', 'frogs', 'legends', 'buildings', 'dead-ends', 'mud', 'hiking', 'popular', 'wheeling', 'unmarked', 'long-shot']);
+const catLink = (c) => { const s = catSlug(c); return `href="${CAT_PAGES.has(s) ? '/' + s : '#/c/' + s}" data-go="#/c/${s}"`; };
+const placeLink = (l) => `href="/places/${toSlug(l.name)}" data-go="#/p/${l.id}"`;
 const catBySlug = (s) => { s = OLD_CAT_SLUGS[s] || s; return state.cats.find((c) => catSlug(c.name) === s || toSlug(c.name) === s); };
 
 const fmtMi = (n) => (Number(n) < 10 ? Number(n).toFixed(1) : String(Math.round(Number(n)))) + ' mi';
@@ -968,7 +1001,7 @@ function cardHtml(l) {
   return `
   <article class="lift relative flex min-w-0 select-none flex-col overflow-hidden rounded-tile bg-raised shadow-card">
     ${saveBtn(l, true)}
-    <a href="#/p/${l.id}" aria-label="Open ${esc(l.name)} details" class="relative block aspect-[4/5] min-w-0 overflow-hidden bg-inset md:aspect-[3/2]">
+    <a ${placeLink(l)} aria-label="Open ${esc(l.name)} details" class="relative block aspect-[4/5] min-w-0 overflow-hidden bg-inset md:aspect-[3/2]">
       ${src
         ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(l.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">`
         : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon('pin')}</div>`}
@@ -1057,7 +1090,7 @@ const townPhotoSrc = (p) => sizedUrl(`${WM}${p.f}/960px-${p.f.split('/').pop()}`
 // Big Towns tile at the top of Home (owner's own photo, served from the app; pin shows if it fails)
 function townsTile() {
   return `
-      <a href="#/towns" aria-label="Browse towns" class="tile lift press relative col-span-2 block aspect-[16/9] overflow-hidden rounded-tile bg-inset shadow-lift md:aspect-[2/1]">
+      <a href="/near" data-go="#/towns" aria-label="Browse towns" class="tile lift press relative col-span-2 block aspect-[16/9] overflow-hidden rounded-tile bg-inset shadow-lift md:aspect-[2/1]">
         <div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon('pin')}</div>
         <img src="/towns-home.jpg" alt="Small Ozarks town" data-hide-on-error class="img-zoom absolute inset-0 h-full w-full object-cover">
         <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
@@ -1130,7 +1163,7 @@ function viewHome() {
     const full = own ? own.src : c.photo ? photoUrl(c.photo) : '';
     const alt = own ? own.alt : c.photoOf ? `${c.photoOf} in ${catLabel(c.name)} field photo` : '';
     return `
-      <a href="#/c/${catSlug(c.name)}" aria-label="Browse ${esc(catLabel(c.name))}" class="tile lift press relative block overflow-hidden rounded-tile bg-inset shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'aspect-[4/5] md:aspect-[3/2]'}">
+      <a ${catLink(c.name)} aria-label="Browse ${esc(catLabel(c.name))}" class="tile lift press relative block overflow-hidden rounded-tile bg-inset shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'aspect-[4/5] md:aspect-[3/2]'}">
         ${src
           ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(alt)}" class="img-zoom absolute inset-0 h-full w-full object-cover">`
           : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon(categoryIcon(c.name))}</div>`}
@@ -1299,7 +1332,7 @@ function exploreBox(currentId) {
   return `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${picks.map((x) => `<a href="#/p/${x.id}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
+        ${picks.map((x) => `<a ${placeLink(x)} class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
           <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset">
             <img loading="lazy" src="${esc(sizedUrl(state.photos[x.id][0].object_key, 640))}" alt="${esc(x.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
@@ -1332,7 +1365,7 @@ function viewPlace(id) {
     <div class="space-y-4">
       <nav class="flex items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
         ${l.category
-          ? `<a href="#/c/${catSlug(l.category)}" class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} ${esc(catLabel(l.category))}</a>`
+          ? `<a ${catLink(l.category)} class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} ${esc(catLabel(l.category))}</a>`
           : `<a href="#/places" class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} Places</a>`}
         <span aria-hidden="true">/</span>
         <span class="truncate text-secondary">${esc(l.name)}</span>
@@ -1588,7 +1621,7 @@ function videoCard(file, n, big) {
       <span class="vplay${big ? ' vplay-lg' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>${isOwner && n ? `
       <span class="absolute left-2.5 top-2 text-lg font-bold text-white" style="text-shadow: 0 1px 3px rgba(0,0,0,.9);" aria-hidden="true">${n}</span>` : ''}
     </button>${pl ? `
-    <a href="#/p/${pl.id}" class="mt-2.5 block min-w-0 px-0.5">
+    <a ${placeLink(pl)} class="mt-2.5 block min-w-0 px-0.5">
       <span class="block line-clamp-2 font-display ${big ? 'text-xl' : 'text-[17px]'} font-semibold leading-snug tracking-[-0.01em] text-primary">${esc(pl.name)}</span>
       <span class="mt-0.5 block">${accessBadge(pl, true)}</span>
     </a>` : ''}
@@ -1977,6 +2010,14 @@ const pvOpenNow = () => !$('#pv').classList.contains('hidden');
 })();
 
 // ================= EVENTS =================
+// Tiles carry a real address for Google (href) and their in-app screen (data-go). A normal tap stays in the app;
+// opening in a new tab or long-press copying still gets the real page.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[data-go]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (location.hash !== a.dataset.go) location.hash = a.dataset.go;
+});
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act;

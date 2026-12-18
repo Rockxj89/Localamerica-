@@ -61,7 +61,9 @@ function photoUrl(key) {
 const sizedUrl = (key, w) => `/_vercel/image?url=${encodeURIComponent(photoUrl(key))}&w=${w}&q=70`;
 
 async function rest(pathAndQuery) {
+  // Give up after 5 seconds so a stuck database can't hang a page (callers handle the error)
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathAndQuery}`, {
+    signal: AbortSignal.timeout(5000),
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, Accept: 'application/json' }
   });
   if (!res.ok) throw new Error(`Database answered ${res.status}`);

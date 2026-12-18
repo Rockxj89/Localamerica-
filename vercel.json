@@ -29,6 +29,10 @@
       "destination": "/api/near?t=:town"
     },
     {
+      "source": "/near",
+      "destination": "/api/near"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     }
