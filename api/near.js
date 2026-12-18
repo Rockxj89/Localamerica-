@@ -42,7 +42,7 @@ function buildGroups(places, miles) {
   }).sort((a, b) => a.closest - b.closest || a.category.localeCompare(b.category));
 }
 
-function townBody(town, groups, photos) {
+function townBody(town, groups, photos, typeLinks = {}) {
   return `
   <article class="space-y-8">
     <div class="space-y-4">
@@ -57,7 +57,7 @@ function townBody(town, groups, photos) {
     </div>
     ${groups.map((g) => `
     <section class="space-y-4">
-      <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary"><a href="${esc(S.catUrl(g.category))}" class="hover:underline">${esc(S.catLabel(g.category))}</a></h2>
+      <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary"><a href="${esc(typeLinks[S.typeSlug(g.category)] || S.catUrl(g.category))}" class="hover:underline">${esc(S.catLabel(g.category))}</a></h2>
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
         ${g.items.map((x) => tile(x.place, x.miles, town.name, (photos[x.place.id] || [])[0])).join('')}
       </div>
@@ -78,12 +78,74 @@ const errorBody = `
     <a href="/#/places" class="mt-3 inline-block t-sm font-medium text-errink underline">Browse all places</a>
   </div>`;
 
+// Town + type page: localamerica.us/near/west-plains/swimming
+// Every place of one type within 35 estimated driving miles of the town, closest first. Only exists when the town has
+// at least 2 of that type (S.TYPE_PAGE_MIN). Same safety as the town page: no coordinates, miles rounded to 5.
+function typeBody(town, g, photos) {
+  const label = S.catPlural(g.category);
+  const n = g.items.length;
+  return `
+  <article class="space-y-8">
+    <div class="space-y-4">
+      <nav class="flex flex-wrap items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
+        <a href="/" class="hover:text-primary">Home</a><span aria-hidden="true">/</span>
+        <a href="/near/${esc(town.slug)}" class="hover:text-primary">Places near ${esc(town.name)}</a><span aria-hidden="true">/</span>
+        <span class="truncate" aria-current="page">${esc(label)}</span>
+      </nav>
+      <header class="space-y-4">
+        <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(label)} near ${esc(town.name)}, Missouri</h1>
+        <p class="t-base leading-7 text-secondary">${n} ${esc(label.toLowerCase())} on public land within about ${S.NEAR_MILES} driving miles of ${esc(town.name)}, closest first.</p>
+      </header>
+    </div>
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+      ${g.items.map((x) => tile(x.place, S.roundMiles(x.raw), town.name, (photos[x.place.id] || [])[0])).join('')}
+    </div>
+    <p class="t-sm text-secondary"><a href="${esc(S.catUrl(g.category))}" class="underline hover:text-primary">All ${esc(label.toLowerCase())}</a> · <a href="/near/${esc(town.slug)}" class="underline hover:text-primary">All places near ${esc(town.name)}</a></p>
+  </article>`;
+}
+
+function typePage(res, town, wantType, types, photos, plain) {
+  const g = types.find((x) => x.slug === wantType);
+  if (!g) return plain(404);
+  const label = S.catPlural(g.category);
+  const canonical = `${S.SITE}/near/${town.slug}/${g.slug}`;
+  const description = `${g.items.length} ${label.toLowerCase()} on public land within about ${S.NEAR_MILES} driving miles of ${town.name}, Missouri, closest first.`;
+  const firstPhoto = g.items.map((x) => (photos[x.place.id] || [])[0]).find(Boolean);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: S.SITE + '/' },
+        { '@type': 'ListItem', position: 2, name: `Places near ${town.name}`, item: `${S.SITE}/near/${town.slug}` },
+        { '@type': 'ListItem', position: 3, name: label, item: canonical }
+      ] },
+      { '@type': 'CollectionPage', name: `${label} near ${town.name}, Missouri`, url: canonical, description,
+        about: { '@type': 'City', name: town.name, containedInPlace: { '@type': 'State', name: 'Missouri' } },
+        mainEntity: { '@type': 'ItemList', itemListElement: g.items.map((x, i) => ({
+          '@type': 'ListItem', position: i + 1, url: `${S.SITE}/places/${x.place.slug}`, name: x.place.name,
+          item: { '@type': 'Place', name: x.place.name, url: `${S.SITE}/places/${x.place.slug}`,
+            description: `${S.catSingular(x.place.category)} on public land about ${S.roundMiles(x.raw)} miles from ${town.name}, Missouri`,
+            containedInPlace: { '@type': 'Place', name: 'Mark Twain National Forest' } }
+        })) } }
+    ]
+  };
+  const html = P.frame({
+    title: `${label} near ${town.name}, Missouri | Local America`, description, canonical,
+    image: firstPhoto ? S.SITE + S.sizedUrl(firstPhoto, 1080) : S.SITE + P.LOGO,
+    jsonLd, body: typeBody(town, g, photos)
+  });
+  send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
+}
+
 module.exports = async (req, res) => {
   const want = String((req.query && req.query.t) || '');
   const town = S.TOWNS.find((t) => t.slug === S.toSlug(want));
   const plain = (status) => send(res, status, P.frame({ title: 'Local America', description: 'Local America', canonical: '', image: S.SITE + P.LOGO, body: errorBody, robots: 'noindex' }), status === 404 ? 'public, max-age=0, s-maxage=300' : 'no-store');
   if (!town) return plain(404);
-  if (want !== town.slug) { res.statusCode = 301; res.setHeader('Location', '/near/' + town.slug); return res.end(); }
+  const wantType = String((req.query && req.query.ty) || '');
+  if (want !== town.slug || (wantType && wantType !== S.toSlug(wantType))) {
+    res.statusCode = 301; res.setHeader('Location', '/near/' + town.slug + (wantType ? '/' + S.toSlug(wantType) : '')); return res.end();
+  }
 
   let places, dist, photos;
   try {
@@ -92,6 +154,10 @@ module.exports = async (req, res) => {
   // Photos are a nice-to-have: if they fail, the page still shows (with plain tiles)
   try { photos = await S.loadAllPhotos(); } catch (e) { console.error(e); photos = {}; }
 
+  const types = S.townTypes(places, dist[town.slug] || {});
+  if (wantType) return typePage(res, town, wantType, types, photos, plain);
+
+  const typeLinks = Object.fromEntries(types.map((g) => [g.slug, `/near/${town.slug}/${g.slug}`]));
   const groups = buildGroups(places, dist[town.slug] || {});
   const canonical = `${S.SITE}/near/${town.slug}`;
   const firstPhoto = groups.map((g) => (photos[g.items[0].place.id] || [])[0]).find(Boolean);
@@ -120,9 +186,9 @@ module.exports = async (req, res) => {
     title, description: town.intro, canonical,
     image: firstPhoto ? S.SITE + S.sizedUrl(firstPhoto, 1080) : S.SITE + P.LOGO,
     ...(groups.length ? {} : { robots: 'noindex, follow' }),
-    jsonLd, body: townBody(town, groups, photos)
+    jsonLd, body: townBody(town, groups, photos, typeLinks)
   });
   send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
 };
 
-module.exports._test = { buildGroups, townBody };
+module.exports._test = { buildGroups, townBody, typeBody };
