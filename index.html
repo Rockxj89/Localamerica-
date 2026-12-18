@@ -1428,6 +1428,12 @@ function viewPlace(id) {
       <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span></p>
       <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${CFG.UNLOCK_PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
+      ${inAppBrowser ? `
+      <div class="mt-4" data-testid="inapp-unlock-tip">
+        <p class="t-sm text-primary">Opened from Facebook or Instagram? Open this page in your phone’s browser before you buy, so your unlock stays on your phone.</p>
+        ${/Android/i.test(ua) ? `<div class="mt-3"><button type="button" data-act="open-browser" class="${btnSecondary}">${icon('external', 'ico-sm')}Open in browser</button></div>` : ''}
+        <p class="mt-2 t-sm text-secondary">${/Android/i.test(ua) ? 'If nothing happens, tap' : 'Tap'} the menu (⋮ or •••) and choose “Open in browser”.</p>
+      </div>` : ''}
       <div class="mt-5">
         <button type="button" data-act="unlock" data-id="${l.id}" class="${btnPrimaryLg} w-full sm:w-auto" ${state.busy ? 'disabled' : ''}>${busyHere ? 'Opening secure checkout…' : `Unlock GPS for ${CFG.UNLOCK_PRICE}`}</button>
         <p class="mt-2 inline-flex items-center gap-1.5 t-sm text-secondary" data-testid="secure-checkout">${icon('lock', 'ico-xs')}<span>Secure checkout by Stripe</span></p>
