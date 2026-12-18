@@ -204,10 +204,32 @@ const CATEGORY_SINGULAR = {
   'Long Shot Fields': 'Long Shot field', 'Water crossings': 'Water crossing'
 };
 const catSingular = (c) => CATEGORY_SINGULAR[c] || catLabel(c);
+// Plural for page titles like "Swimming holes near Ava"
+const catPlural = (c) => catSingular(c) + 's';
+// Short link part for a place type on town + type pages (/near/ava/swimming). Types that share a short link
+// (Hiking Trails and Non-vehicle trails, Wheeling and Rocks/Flex) share one page.
+const typeSlug = (c) => CATEGORY_SLUGS[c] || toSlug(catLabel(c));
+const TYPE_PAGE_MIN = 2; // a town + type page only exists when the town has at least this many places of that type in range
+
+// Town + type pages: for one town's miles ({ placeId: miles }), every place type with TYPE_PAGE_MIN or more places
+// within NEAR_MILES. Returns [{ slug, category, items: [{ place, raw }] }], each list closest first (raw miles, not rounded).
+function townTypes(places, miles) {
+  const bySlug = {};
+  places.forEach((p) => {
+    const m = miles[p.id];
+    if (m == null || m > NEAR_MILES) return;
+    const k = typeSlug(p.category);
+    (bySlug[k] = bySlug[k] || { slug: k, category: p.category, items: [] }).items.push({ place: p, raw: m });
+  });
+  return Object.values(bySlug).filter((g) => g.items.length >= TYPE_PAGE_MIN).map((g) => {
+    g.items.sort((a, b) => a.raw - b.raw || a.place.name.localeCompare(b.place.name));
+    return g;
+  }).sort((a, b) => a.slug.localeCompare(b.slug));
+}
 const photoLabel = (p, town) => `${catSingular(p.category)} near ${town}, Missouri – Local America`;
 
 module.exports = {
   SITE, toSlug, catLabel, catUrl, CATEGORY_SLUGS, CATEGORY_DESCRIPTIONS, photoUrl, sizedUrl,
   loadPlaces, loadPhotos, loadFacts, byTypeThenNumber,
-  TOWNS, NEAR_MILES, PER_TYPE, roundMiles, loadTownDistances, loadNearestTowns, loadAllPhotos, catSingular, photoLabel
+  TOWNS, NEAR_MILES, PER_TYPE, roundMiles, catPlural, typeSlug, townTypes, TYPE_PAGE_MIN, loadTownDistances, loadNearestTowns, loadAllPhotos, catSingular, photoLabel
 };

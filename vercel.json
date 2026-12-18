@@ -21,6 +21,10 @@
       "destination": "/api/place?s=:slug"
     },
     {
+      "source": "/near/:town/:type",
+      "destination": "/api/near?t=:town&ty=:type"
+    },
+    {
       "source": "/near/:town",
       "destination": "/api/near?t=:town"
     },

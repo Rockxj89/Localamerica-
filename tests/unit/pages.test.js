@@ -76,6 +76,25 @@ test('town pages show no coordinates and say nothing about caves', async () => {
   }
 });
 
+test('town + type pages: only with 2 or more in range, closest first, no coordinates', async () => {
+  const site = require(path.join(ROOT, 'api', '_site.js'));
+  const near = require(path.join(ROOT, 'api', 'near.js'));
+  const places = ROWS.map((r) => ({ id: r.id, name: r.name, slug: S.toSlug(r.name), category: 'Established campsites', free: r.access === 'Free',
+    latitude: r.access === 'Free' ? r.latitude : null, longitude: r.access === 'Free' ? r.longitude : null }));
+  const types = site.townTypes(places, { 1: 30, 2: 12, 3: 40, 4: 3 });
+  assert.equal(types.length, 1);
+  assert.equal(types[0].slug, 'camp');
+  assert.deepEqual(types[0].items.map((x) => x.place.id), [4, 2, 1], 'closest first, and the one past 35 miles is left out');
+  assert.equal(site.townTypes(places, { 1: 10 }).length, 0, 'a single place of a type makes no page');
+  const town = site.TOWNS[0];
+  const html = near._test.typeBody(town, types[0], {});
+  assert.ok(html.includes(`Campsites near ${town.name}, Missouri`));
+  assert.ok(!html.includes('37.111') && !html.includes('92.222') && !html.includes('36.999'), 'paid GPS on the page');
+  assert.ok(!S.CAVE_WORD.test(html));
+  const missing = await call('near', { t: town.slug, ty: 'no-such-type' });
+  assert.equal(missing.status, 404);
+});
+
 test('the page list for Google has no coordinates and no caves', async () => {
   const r = await call('sitemap', {});
   assert.equal(r.status, 200);

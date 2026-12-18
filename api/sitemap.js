@@ -22,10 +22,17 @@ module.exports = async (req, res) => {
   let photos = {};
   try { photos = await S.loadAllPhotos(); } catch (e) { console.error(e); }
   // Photo links point at the smaller copies Vercel already makes and caches, not the Supabase originals.
+  // Town + type pages (/near/ava/swimming) need the town distances. If those fail, the rest of the list still goes out.
+  let typePages = [];
+  try {
+    const dist = await S.loadTownDistances();
+    typePages = S.TOWNS.flatMap((t) => S.townTypes(places, dist[t.slug] || {}).map((g) => ({ loc: `${S.SITE}/near/${t.slug}/${g.slug}` })));
+  } catch (e) { console.error(e); }
   const img = (k) => `  <image:image><image:loc>${xmlEsc(S.SITE + S.sizedUrl(k, 1080))}</image:loc></image:image>`;
   const entries = [
     { loc: S.SITE + '/' },
     ...S.TOWNS.map((t) => ({ loc: `${S.SITE}/near/${t.slug}` })),
+    ...typePages,
     // Place-type pages (/camp, /swimming, ...), only types that have places right now
     ...[...new Set(places.map((p) => S.CATEGORY_SLUGS[p.category]).filter(Boolean))].sort().map((c) => ({ loc: `${S.SITE}/${c}` })),
     ...places.map((p) => ({ loc: `${S.SITE}/places/${p.slug}`, images: (photos[p.id] || []).slice(0, 5) }))
