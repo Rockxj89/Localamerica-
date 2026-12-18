@@ -70,8 +70,9 @@ function aboutBody({ count, types }) {
 
 module.exports = async (req, res) => {
   // Counts are nice-to-have: if the database is slow, the page still shows without them.
+  // Open stores are a map helper (where to get supplies), not public-land places, so they aren't counted.
   let places = [];
-  try { places = await S.loadPlaces(); } catch (e) { console.error(e); }
+  try { places = (await S.loadPlaces()).filter((x) => x.category !== 'Open Stores'); } catch (e) { console.error(e); }
   const types = [...new Set(places.map((x) => x.category).filter(Boolean))]
     .filter((c, i, all) => all.findIndex((d) => S.catLabel(d) === S.catLabel(c)) === i)
     .sort((a, b) => S.catLabel(a).localeCompare(S.catLabel(b)));
