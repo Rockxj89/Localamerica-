@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SITE = 'https://localamerica.us';
+const S = require('./_site');
 
 const CATS = {
   camp:        ['Campsites', 'Known places to set up camp on public land in the Ozarks and Mark Twain National Forest.'],
@@ -38,7 +39,7 @@ function setMeta(html, attr, name, value) {
   return html.replace(re, (m, a, b) => a + value + b);
 }
 
-module.exports = (req, res) => {
+module.exports = async (req, res) => {
   const slug = String((req.query && req.query.c) || '');
   if (OLD[slug]) {
     res.statusCode = 301;
@@ -63,6 +64,16 @@ module.exports = (req, res) => {
   html = setMeta(html, 'name', 'twitter:title', title);
   // Google lists this category under its own address, not as a copy of the home page
   html = html.replace(/(<link rel="canonical" href=")[^"]*(")/, (m, a, b) => a + url + b);
+
+  // Plain links for readers that don't run the app (some AI tools): this type's place pages, then Home and Towns.
+  // Only names and links, no coordinates. If the database is slow or down, the page still goes out without them.
+  try {
+    const places = (await S.loadPlaces()).filter((p) => S.CATEGORY_SLUGS[p.category] === slug).sort(S.byTypeThenNumber);
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const list = '<ul>\n' + places.map((p) => `    <li><a href="/places/${esc(p.slug)}">${esc(p.name)}</a></li>`).join('\n') +
+      '\n    <li><a href="/">Home</a></li>\n    <li><a href="/near">Towns</a></li>\n  </ul>';
+    html = html.replace(/<!--LINKS-->[\s\S]*?<!--\/LINKS-->/, () => list);
+  } catch (e) { console.error(e); }
 
   // Open the guide's own category view. Done before the app starts, so it loads straight there.
   const jump = '<script>try{history.replaceState(null,"","/#/c/' + slug + '"+location.search)}catch(e){location.replace("/#/c/' + slug + '")}</script>';

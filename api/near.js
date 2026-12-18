@@ -137,10 +137,57 @@ function typePage(res, town, wantType, types, photos, plain) {
   send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
 }
 
+// Towns list: localamerica.us/near (the Towns tile's address for Google). Each town links to its town page and its
+// town + type pages, so every one of them is two links from Home. No coordinates, no miles.
+function townsBody(typesByTown) {
+  return `
+  <article class="space-y-8">
+    <div class="space-y-4">
+      <nav class="flex flex-wrap items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
+        <a href="/" class="hover:text-primary">Home</a><span aria-hidden="true">/</span>
+        <span class="truncate" aria-current="page">Towns</span>
+      </nav>
+      <header class="space-y-4">
+        <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">Places near your town</h1>
+      </header>
+    </div>
+    ${S.TOWNS.map((t) => `
+    <section class="space-y-2">
+      <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary"><a href="/near/${esc(t.slug)}" class="hover:underline">${esc(t.name)}</a></h2>
+      <p class="t-base leading-7 text-secondary">${esc(t.intro)}</p>
+      ${(typesByTown[t.slug] || []).length ? `<p class="t-sm leading-7 text-secondary">${typesByTown[t.slug].map((g) => `<a href="/near/${esc(t.slug)}/${esc(g.slug)}" class="underline hover:text-primary">${esc(S.catPlural(g.category))}</a>`).join(' · ')}</p>` : ''}
+    </section>`).join('')}
+  </article>`;
+}
+
+async function townsPage(res, plain) {
+  let typesByTown = {};
+  try {
+    const [places, dist] = await Promise.all([S.loadPlaces(), S.loadTownDistances()]);
+    S.TOWNS.forEach((t) => { typesByTown[t.slug] = S.townTypes(places, dist[t.slug] || {}); });
+  } catch (e) { console.error(e); typesByTown = {}; }
+  const canonical = `${S.SITE}/near`;
+  const description = 'Public-land places near 15 Ozarks towns in the Mark Twain National Forest area: campsites, swimming holes, mud holes, trails and more.';
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: S.SITE + '/' },
+        { '@type': 'ListItem', position: 2, name: 'Towns', item: canonical }
+      ] },
+      { '@type': 'CollectionPage', name: 'Places near your town', url: canonical, description,
+        mainEntity: { '@type': 'ItemList', itemListElement: S.TOWNS.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: `Places near ${t.name}, Missouri`, url: `${S.SITE}/near/${t.slug}` })) } }
+    ]
+  };
+  const html = P.frame({ title: 'Places near your town | Local America', description, canonical, image: S.SITE + '/towns-home.jpg', jsonLd, body: townsBody(typesByTown) });
+  send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
+}
+
 module.exports = async (req, res) => {
   const want = String((req.query && req.query.t) || '');
   const town = S.TOWNS.find((t) => t.slug === S.toSlug(want));
   const plain = (status) => send(res, status, P.frame({ title: 'Local America', description: 'Local America', canonical: '', image: S.SITE + P.LOGO, body: errorBody, robots: 'noindex' }), status === 404 ? 'public, max-age=0, s-maxage=300' : 'no-store');
+  if (!want) return townsPage(res, plain);
   if (!town) return plain(404);
   const wantType = String((req.query && req.query.ty) || '');
   if (want !== town.slug || (wantType && wantType !== S.toSlug(wantType))) {
@@ -191,4 +238,4 @@ module.exports = async (req, res) => {
   send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
 };
 
-module.exports._test = { buildGroups, townBody, typeBody };
+module.exports._test = { buildGroups, townBody, typeBody, townsBody };

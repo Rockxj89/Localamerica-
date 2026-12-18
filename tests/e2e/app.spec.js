@@ -165,10 +165,10 @@ test('Near me shows only the closest 5, nearest first', async ({ browser, baseUR
   await page.goto('/#/c/camp');
   await page.getByRole('button', { name: 'Near me' }).click();
   await expect(page.getByText(`Showing the closest ${S.NEAR_COUNT} campsites`)).toBeVisible();
-  const cards = page.locator('article:has(a[href^="#/p/"])');
+  const cards = page.locator('article:has(a[data-go^="#/p/"])');
   await expect(cards).toHaveCount(S.NEAR_COUNT);
   await expect(page.getByRole('button', { name: 'Show more places' })).toHaveCount(0);
-  const shownIds = await cards.evaluateAll((els) => els.map((e) => Number(e.querySelector('a[href^="#/p/"]').getAttribute('href').split('/').pop())));
+  const shownIds = await cards.evaluateAll((els) => els.map((e) => Number(e.querySelector('a[data-go^="#/p/"]').getAttribute('data-go').split('/').pop())));
   const labels = await cards.evaluateAll((els) => els.map((e) => e.querySelector('[data-miles]').textContent));
   const shownMiles = labels.map((l) => Number(/^([\d.]+) miles$/.exec(l)[1]));
   expect(shownMiles, 'nearest first').toEqual([...shownMiles].sort((a, b) => a - b));
@@ -177,10 +177,26 @@ test('Near me shows only the closest 5, nearest first', async ({ browser, baseUR
   await context.close();
 });
 
+test('tiles have real addresses for Google, but a tap stays inside the app', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  await page.goto('/');
+  const tile = page.locator('a[data-go="#/c/swimming"]');
+  await expect(tile).toHaveAttribute('href', '/swimming');
+  await expect(page.locator('a[data-go="#/towns"]')).toHaveAttribute('href', '/near');
+  await tile.click();
+  await expect(page).toHaveURL(/\/#\/c\/swimming$/);
+  const card = page.locator('a[data-go^="#/p/"]').first();
+  await expect(card).toHaveAttribute('href', /^\/places\/[a-z0-9-]+$/);
+  const go = await card.getAttribute('data-go');
+  await card.click();
+  await expect(page).toHaveURL(new RegExp('/' + go.replace(/[#/]/g, (c) => '\\' + c) + '$'));
+  noErrors(state);
+});
+
 test('no caves: not on Home, not on About, and /caves goes to Home', async ({ page, context, baseURL, request }) => {
   const state = await guard(context, baseURL);
   await page.goto('/');
-  await expect(page.locator('a[href^="#/c/"]').first()).toBeVisible();
+  await expect(page.locator('a[data-go^="#/c/"]').first()).toBeVisible();
   expect(await mentionsCaves(page), 'Home mentions caves').toBe(false);
   await page.goto('/#/about');
   await expect(page.getByText('Our mission')).toBeVisible();

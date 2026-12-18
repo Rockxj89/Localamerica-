@@ -95,6 +95,20 @@ test('town + type pages: only with 2 or more in range, closest first, no coordin
   assert.equal(missing.status, 404);
 });
 
+test('real links for Google and AI tools: towns list, place-type links, app tiles', async () => {
+  const towns = await call('near', {});
+  assert.equal(towns.status, 200);
+  assert.ok(!S.hasAnyCoordinates(towns.body), 'the towns list shows coordinates');
+  assert.ok(towns.body.includes('href="/near/willow-springs"') && towns.body.includes('href="/near/houston"'), 'towns list misses a town');
+  const camp = await call('category', { c: 'camp' });
+  assert.ok(camp.body.includes('<noscript>') && camp.body.includes('href="/places/campsite-8"'), '/camp has no plain link to its places');
+  assert.ok(!camp.body.includes('href="/places/dead-end-1"'), '/camp lists another type');
+  assert.ok(!S.hasAnyCoordinates(camp.body.split('<noscript>')[1].split('</noscript>')[0]), 'coordinates in the plain links');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('<a href="/near">Towns</a>') && html.includes('<a href="/swimming">'), 'home has no plain links');
+  assert.ok(html.includes('placeLink(l)') && html.includes("closest('a[data-go]')"), 'app tiles lost their real addresses');
+});
+
 test('the page list for Google has no coordinates and no caves', async () => {
   const r = await call('sitemap', {});
   assert.equal(r.status, 200);
