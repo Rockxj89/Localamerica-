@@ -132,7 +132,7 @@ function typePage(res, town, wantType, types, photos, plain) {
   const html = P.frame({
     title: `${label} near ${town.name}, Missouri | Local America`, description, canonical,
     image: firstPhoto ? S.SITE + S.sizedUrl(firstPhoto, 1080) : S.SITE + P.LOGO,
-    jsonLd, body: typeBody(town, g, photos)
+    jsonLd, body: typeBody(town, g, photos), signup: town.name
   });
   send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
 }
@@ -233,7 +233,7 @@ module.exports = async (req, res) => {
     title, description: town.intro, canonical,
     image: firstPhoto ? S.SITE + S.sizedUrl(firstPhoto, 1080) : S.SITE + P.LOGO,
     ...(groups.length ? {} : { robots: 'noindex, follow' }),
-    jsonLd, body: townBody(town, groups, photos, typeLinks)
+    jsonLd, body: townBody(town, groups, photos, typeLinks), signup: town.name
   });
   send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
 };

@@ -71,7 +71,7 @@ function shortText(text, len) {
 }
 
 // ---------- the page frame (head, flag background, logo, footer) ----------
-function frame({ title, description, canonical, image, jsonLd, body, bodyAttrs = '', robots = 'index, follow' }) {
+function frame({ title, description, canonical, image, jsonLd, body, bodyAttrs = '', robots = 'index, follow', signup }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -204,6 +204,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 
   <main id="view" class="relative z-10 mx-auto max-w-3xl px-5 pb-16">
   ${body}
+  ${signup === undefined ? '' : S.signupForm(signup)}
   <footer class="mt-10 space-y-3 border-t border-white/10 pt-6 t-sm text-secondary">
     <p>Coordinates get you close, not always exact. Finding the spot is part of the fun.</p>
     <p>Use this app as a starting point, never as your only navigation source.</p>
@@ -227,6 +228,7 @@ var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 988 700"><g fill="
 document.getElementById('app').style.setProperty('--stars','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');})();
 </script>
 <script src="/place-page.js" defer></script>
+<script src="/signup.js" defer></script>
 </body>
 </html>`;
 }
@@ -448,6 +450,7 @@ module.exports = async (req, res) => {
   const html = frame({
     title, description, canonical, image, jsonLd,
     body: placeBody(p, photos, sample, near, explore, facts),
+    signup: (facts && facts.near_town) || (near && near.town) || '',
     bodyAttrs: ` data-place-id="${Number(p.id)}"`
   });
   send(res, 200, html, 'public, max-age=0, s-maxage=300, stale-while-revalidate=60');
