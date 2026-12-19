@@ -116,6 +116,7 @@ const byTypeThenNumber = (a, b) => a.category.localeCompare(b.category) || (plac
 
 // ---------- towns (for /near/<town> pages and photo labels) ----------
 // Same town centers as the private Towns & Rivers page (towns.html).
+// Also listed in signup.js and in signup_new_spots() (supabase/sql/2026-12-18-new-spot-emails.sql): keep all three in step.
 const TOWNS = [
   ['Willow Springs', 36.9923, -91.9696, 'More places close to town than anywhere else in the app: mud holes, campsites and trails just minutes out of Willow Springs.'],
   ['Cabool', 37.1237, -92.1013, 'Campsites, trails and mud holes a short drive from Cabool, all in the Mark Twain National Forest.'],

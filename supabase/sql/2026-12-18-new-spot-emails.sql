@@ -17,11 +17,12 @@ returns text language plpgsql security definer set search_path = public as $$
 declare v_email text := lower(trim(coalesce(p_email, '')));
 begin
   if length(v_email) > 254 or v_email !~ '^[^@\s<>"'']+@[^@\s<>"'']+\.[a-z]{2,}$' then return 'bad_email'; end if;
+  -- Town list must match TOWNS in api/_site.js and TOWNS in signup.js
   if p_town is null or p_town not in ('Willow Springs','Cabool','Mountain Grove','Winona','Eminence','West Plains',
      'Gainesville','Ava','Mountain View','Mansfield','Hartville','Lebanon','Forsyth','Licking','Houston') then return 'bad_town'; end if;
-  -- flood guard: at most 100 new signups an hour site-wide, 5,000 in all
+  -- flood guard: at most 100 new signups an hour site-wide, 50,000 in all
   if (select count(*) from poi_email_signups where created_at > now() - interval '1 hour') >= 100
-     or (select count(*) from poi_email_signups) >= 5000 then return 'busy'; end if;
+     or (select count(*) from poi_email_signups) >= 50000 then return 'busy'; end if;
   insert into poi_email_signups (email, town) values (v_email, p_town) on conflict (email, town) do nothing;
   return 'ok';
 end $$;

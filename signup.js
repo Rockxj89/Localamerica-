@@ -4,6 +4,7 @@
 (function () {
   var URL = 'https://ycdlxdijrlfsxvxksyrq.supabase.co/rest/v1/rpc/signup_new_spots';
   var KEY = 'sb_publishable_2ExdXbNtW9HpuOGAq1Oa7g_gPdONH_s'; // public key, same one the app uses
+  // Must match TOWNS in api/_site.js and the list in signup_new_spots() (supabase/sql/2026-12-18-new-spot-emails.sql)
   var TOWNS = ['Willow Springs', 'Cabool', 'Mountain Grove', 'Winona', 'Eminence', 'West Plains', 'Gainesville', 'Ava',
     'Mountain View', 'Mansfield', 'Hartville', 'Lebanon', 'Forsyth', 'Licking', 'Houston'];
   var HINT = 'One email per new spot. Unsubscribe anytime.';
