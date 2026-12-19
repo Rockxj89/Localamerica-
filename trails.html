@@ -825,6 +825,15 @@ document.getElementById('sat-btn').onclick = (e) => {
 
 // ---------- Places (pins) ----------
 const placeList = [];
+// First photo of each place, for the photo card that pops up when a pin is tapped (Dec 18)
+const placePhoto = {};
+fetch(`${SUPABASE_URL}/rest/v1/poi_public_photos?select=location_id,object_key&order=id`, {
+  headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+}).then((r) => r.json()).then((rows) => { (rows || []).forEach((r) => { if (r.object_key && !placePhoto[r.location_id]) placePhoto[r.location_id] = r.object_key; }); }).catch(() => {});
+const photoSrc = (k) => {
+  const full = /^https?:\/\//i.test(k) ? k : `${SUPABASE_URL}/storage/v1/object/public/poi-photos/${String(k).split('/').map(encodeURIComponent).join('/')}`;
+  return `/_vercel/image?url=${encodeURIComponent(full)}&w=640&q=70`;
+};
 fetch(`${SUPABASE_URL}/rest/v1/poi_public_locations?select=id,name,category,latitude,longitude`, {
   headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
 }).then((r) => r.json()).then((rows) => {
@@ -833,7 +842,9 @@ fetch(`${SUPABASE_URL}/rest/v1/poi_public_locations?select=id,name,category,lati
     placeList.push({ name: l.name, ll });
     domMarker(ll, '<div class="pin"></div>', 'mk-pin', { offset: PIN_OFFSET, title: l.name, pop: () => {
       const away = me ? `<div>${miles(me.distanceTo(ll) / 1609.34)} from you</div>` : '';
-      return `<div class="pop"><h3>${esc(l.name)}</h3><div>${esc(l.category || '')}</div>${away}<a class="btn" href="/#/p/${encodeURIComponent(l.id)}">Open in Local America</a></div>`;
+      const ph = placePhoto[l.id];
+      const img = ph ? `<img src="${esc(photoSrc(ph))}" alt="${esc(l.name)} field photo" style="display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin:0 0 8px">` : '';
+      return `<div class="pop">${img}<h3>${esc(l.name)}</h3><div><b style="color:#7DB8F2">Free</b> · ${esc(l.category || '')}</div>${away}<a class="btn" href="/#/p/${encodeURIComponent(l.id)}">Open</a></div>`;
     } }).addTo(map);
   });
 }).catch(() => {});
