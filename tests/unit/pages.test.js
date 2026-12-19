@@ -178,3 +178,18 @@ test('Clarity: loaded on public pages only, with every GPS spot masked', () => {
   const js = fs.readFileSync(path.join(ROOT, 'clarity.js'), 'utf8');
   assert.ok(/la_owner/.test(js), "the owner's browser is never recorded");
 });
+
+test('the questions and answers page shows the price, counts and no coordinates', async () => {
+  const r = await call('faq', {});
+  assert.equal(r.status, 200);
+  assert.ok(!S.hasAnyCoordinates(r.body), 'the FAQ page shows coordinates');
+  assert.ok(r.body.includes(`unlock one place's GPS for ${S.PRICE}`), 'the price is missing');
+  assert.ok(r.body.includes('2 places are free') && r.body.includes('4 places in 4 place types'), 'the counts are wrong');
+  assert.ok(r.body.includes('"@type":"FAQPage"'), 'the hidden FAQ labels are missing');
+  assert.ok(r.body.includes('href="/near/west-plains"'), 'the town links are missing');
+  assert.ok(!/\bguide\b/i.test(r.body), 'the FAQ calls Local America a guide');
+  const map = await call('sitemap', {});
+  assert.ok(map.body.includes('<loc>https://localamerica.us/faq</loc>'), 'the FAQ is not in the page list');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('<a href="/faq">'), 'Home and About have no link to the FAQ');
+});
