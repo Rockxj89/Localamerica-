@@ -41,6 +41,7 @@
 <!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
 <script src="clarity.js"></script>
 <script src="flag.js" defer></script>
+<script src="signup.js"></script>
 <script>
   // Same palette as the Glide guide
   tailwind.config = { theme: { extend: {
@@ -1515,6 +1516,7 @@ function viewPlace(id) {
       <p class="mt-2 font-mono t-sm text-primary select-text">${l.latitude}, ${l.longitude}</p>
       <button type="button" data-act="maps" data-id="${l.id}" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
     </section>`}
+    ${window.LASignup ? window.LASignup.form(state.facts?.[l.id]?.near_town || '') : ''}
   </article>`;
 }
 
@@ -1618,9 +1620,10 @@ function viewPrivacy() {
     ['Payments', 'Paid GPS unlocks are processed by Stripe through Stripe Checkout. Local America never sees or stores your card number. Stripe handles payment details under its own privacy policy. After you pay, a random code is saved in your browser so the unlock works on that device. Only a scrambled version of that code is kept on our side. Clearing your browser data removes the saved unlock.'],
     ['Stored items in your browser', 'The app saves a few items in your browser: a random visitor code, a random unlock code, and a visit code that lasts until you close the tab. A visit count also stays in your browser so the app knows when to show the home-screen card. These help the app remember your unlock and count visits without using your name.'],
     ['Internet (IP) addresses', 'Like any website, the companies that run the app and supply its fonts and code (such as Vercel, Supabase and Google) see your device’s IP address when the app loads, and may keep it in their logs. Stripe, Meta and Microsoft see it too, under their own privacy policies. Local America’s own records don’t include it.'],
+    ['New-spot emails', 'If you sign up for new-spot emails, your email address and the town you pick are kept only to send those emails, and are deleted when you unsubscribe. Every email has an unsubscribe link.'],
     ['How long things are kept', 'Visit and error records are deleted automatically after 2 years. Purchase records (the place you unlocked, when, and Stripe’s payment reference) are kept as long as the app runs, so your unlock keeps working. Private backup copies may be kept longer.'],
     ['Your choices', `You can turn off location access in your phone or browser settings, block the Meta Pixel or Microsoft Clarity with a privacy tool, or clear your browser data to remove the saved items above. For questions about this page or your information, email ${CFG.CONTACT_EMAIL}.`],
-    ['Changes to this page', 'If the way the app collects information changes, this page will be updated. Last updated November 28, 2026.']
+    ['Changes to this page', 'If the way the app collects information changes, this page will be updated. Last updated December 18, 2026.']
   ];
   return `
   <article class="mx-auto max-w-3xl space-y-8 text-primary">

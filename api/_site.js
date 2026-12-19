@@ -230,8 +230,26 @@ function townTypes(places, miles) {
 }
 const photoLabel = (p, town) => `${catSingular(p.category)} near ${town}, Missouri – Local America`;
 
+// "New spots near you" email signup form (Dec 18, owner-approved wording). /signup.js sends it to
+// signup_new_spots(); nobody but the database owner can read the list. `town` = the town to pick first.
+function signupForm(town) {
+  const e = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const opts = ['<option value="">Pick your town</option>'].concat(TOWNS.map((t) => `<option${t.name === town ? ' selected' : ''}>${e(t.name)}</option>`)).join('');
+  return `
+  <section class="mt-10 rounded-card bg-inset p-5 ring-1 ring-inset ring-white/5" aria-label="New spots near you" data-testid="signup">
+    <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">New spots near you</h2>
+    <p class="mt-2 t-sm text-secondary">Get an email when a new spot is added near your town.</p>
+    <form data-signup class="mt-4 space-y-3" novalidate>
+      <input name="email" type="email" inputmode="email" autocomplete="email" required placeholder="Your email" aria-label="Your email" class="w-full rounded-xl bg-[#0C140F] px-4 py-3 t-base text-primary ring-1 ring-inset ring-white/15 placeholder:text-tertiary focus:outline-none focus:ring-[#D9C397]">
+      <select name="town" required aria-label="Pick your town" class="w-full rounded-xl bg-[#0C140F] px-4 py-3 t-base text-primary ring-1 ring-inset ring-white/15 focus:outline-none focus:ring-[#D9C397]">${opts}</select>
+      <button type="submit" class="press inline-flex w-full items-center justify-center rounded-full bg-[#2F6B3A] px-5 py-3 text-base font-semibold text-white">Email me</button>
+      <p data-signup-msg class="t-sm text-secondary" role="status">One email per new spot. Unsubscribe anytime.</p>
+    </form>
+  </section>`;
+}
+
 module.exports = {
   SITE, toSlug, catLabel, catUrl, CATEGORY_SLUGS, CATEGORY_DESCRIPTIONS, photoUrl, sizedUrl,
-  loadPlaces, loadPhotos, loadFacts, byTypeThenNumber,
+  signupForm, loadPlaces, loadPhotos, loadFacts, byTypeThenNumber,
   TOWNS, NEAR_MILES, PER_TYPE, roundMiles, catPlural, typeSlug, townTypes, TYPE_PAGE_MIN, loadTownDistances, loadNearestTowns, loadAllPhotos, catSingular, photoLabel
 };
