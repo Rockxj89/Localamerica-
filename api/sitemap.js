@@ -32,6 +32,7 @@ module.exports = async (req, res) => {
   const entries = [
     { loc: S.SITE + '/' },
     { loc: S.SITE + '/near' },
+    { loc: S.SITE + '/faq' },
     ...S.TOWNS.map((t) => ({ loc: `${S.SITE}/near/${t.slug}` })),
     ...typePages,
     // Place-type pages (/camp, /swimming, ...), only types that have places right now

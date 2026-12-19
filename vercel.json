@@ -33,6 +33,10 @@
       "destination": "/api/near"
     },
     {
+      "source": "/faq",
+      "destination": "/api/faq"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     }
