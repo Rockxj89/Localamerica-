@@ -1182,14 +1182,14 @@ function homeResultsHtml() {
   return `<p class="mb-3 text-xs font-semibold uppercase tracking-[.14em] text-tertiary tabular-nums">${r.length} ${r.length === 1 ? 'place' : 'places'}</p>${cardGrid(r.slice(0, 40))}`;
 }
 function homeSearch() {
-  const chip = (c) => { const on = homeFind.chips.has(c.id); return `<button type="button" data-chip="${c.id}" aria-pressed="${on}" class="press shrink-0 rounded-full px-4 py-2 text-[15px] font-semibold ring-1 ring-inset ${on ? 'bg-[#2F6B3A] text-white ring-[#2F6B3A]' : 'bg-inset text-primary ring-white/15'}">${c.label}</button>`; };
+  const chip = (c) => { const on = homeFind.chips.has(c.id); return `<button type="button" data-chip="${c.id}" aria-pressed="${on}" class="press py-1 text-[17px] font-semibold underline-offset-[6px] ${on ? 'text-[#8FD19E] underline decoration-2' : 'text-secondary'}">${c.label}</button>`; };
   return `
     <section class="relative z-10 !-mt-8 space-y-3" aria-label="Search places">
       <label class="flex items-center gap-2 rounded-full bg-inset px-4 py-3 ring-1 ring-inset ring-white/15 focus-within:ring-[#D9C397]">
         <span class="text-tertiary">${icon('search', 'ico-sm')}</span>
         <input id="home-q" type="search" inputmode="search" autocomplete="off" placeholder="Search places or towns" value="${esc(homeFind.q)}" class="min-w-0 flex-1 bg-transparent t-base text-primary placeholder:text-tertiary focus:outline-none">
       </label>
-      <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">${HOME_CHIPS.map(chip).join('')}</div>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 px-2">${HOME_CHIPS.map(chip).join('')}</div>
       <div id="home-results">${homeResultsHtml()}</div>
     </section>`;
 }
@@ -1200,7 +1200,7 @@ function refreshHomeFind() {
   document.querySelectorAll('[data-chip]').forEach((b) => {
     const on = homeFind.chips.has(b.dataset.chip);
     b.setAttribute('aria-pressed', on);
-    b.className = b.className.replace(on ? /bg-inset text-primary ring-white\/15/ : /bg-\[#2F6B3A\] text-white ring-\[#2F6B3A\]/, on ? 'bg-[#2F6B3A] text-white ring-[#2F6B3A]' : 'bg-inset text-primary ring-white/15');
+    b.classList.toggle('text-[#8FD19E]', on); b.classList.toggle('underline', on); b.classList.toggle('decoration-2', on); b.classList.toggle('text-secondary', !on);
   });
 }
 document.addEventListener('input', (e) => { if (e.target && e.target.id === 'home-q') { homeFind.q = e.target.value; refreshHomeFind(); } });
