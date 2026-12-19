@@ -356,6 +356,7 @@ const ICON_PATHS = {
   landmark: '<line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
   compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/>',
   pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.950a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.810 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
   arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
@@ -1150,6 +1151,64 @@ const HOME_GROUPS = [
 const HERO_TYPES = ['Scenic views', 'Swimming holes', 'Rappelling bluffs', 'Popular locations'];
 const LOGO_TAN = '1.05 0 0 0 0 0 1.05 0 0 0 0 0 1.05 0 0 6 6 6 0 -4.2';
 
+// Search box and quick filters at the top of Home (Dec 18). Filters the places already loaded; nothing is sent anywhere.
+const HOME_CHIPS = [
+  { id: 'free', label: 'Free', test: (l) => isFree(l) },
+  { id: 'camp', label: 'Camping', test: (l) => /camp/i.test(l.category || '') },
+  { id: 'swim', label: 'Swimming', test: (l) => /swim/i.test(l.category || '') },
+  { id: 'mud', label: 'Mud', test: (l) => /mud/i.test(l.category || '') },
+  { id: 'wheel', label: 'Wheeling', test: (l) => /wheel/i.test(l.category || '') }
+];
+const homeFind = {
+  q: '', chips: new Set(),
+  active() { return !!this.q.trim() || this.chips.size > 0; },
+  results() {
+    const words = this.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const chips = HOME_CHIPS.filter((c) => this.chips.has(c.id));
+    const type = chips.filter((c) => c.id !== 'free');
+    return state.locs.filter((l) => {
+      if (this.chips.has('free') && !isFree(l)) return false;
+      if (type.length && !type.some((c) => c.test(l))) return false;
+      if (!words.length) return true;
+      const hay = `${l.name || ''} ${l.category || ''} ${catLabel(l.category || '')} ${state.facts?.[l.id]?.near_town || ''} ${l.description || ''}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }
+};
+function homeResultsHtml() {
+  if (!homeFind.active()) return '';
+  const r = homeFind.results();
+  if (!r.length) return `<p class="py-6 text-center t-sm text-secondary">No places match.</p>`;
+  return `<p class="mb-3 text-xs font-semibold uppercase tracking-[.14em] text-tertiary tabular-nums">${r.length} ${r.length === 1 ? 'place' : 'places'}</p>${cardGrid(r.slice(0, 40))}`;
+}
+function homeSearch() {
+  const chip = (c) => { const on = homeFind.chips.has(c.id); return `<button type="button" data-chip="${c.id}" aria-pressed="${on}" class="press py-1 text-[17px] font-semibold underline-offset-[6px] ${on ? 'text-[#8FD19E] underline decoration-2' : 'text-secondary'}">${c.label}</button>`; };
+  return `
+    <section class="relative z-10 !-mt-8 space-y-3" aria-label="Search places">
+      <label class="flex items-center gap-2 rounded-full bg-inset px-4 py-3 ring-1 ring-inset ring-white/15 focus-within:ring-[#D9C397]">
+        <span class="text-tertiary">${icon('search', 'ico-sm')}</span>
+        <input id="home-q" type="search" inputmode="search" autocomplete="off" placeholder="Search places or towns" value="${esc(homeFind.q)}" class="min-w-0 flex-1 bg-transparent t-base text-primary placeholder:text-tertiary focus:outline-none">
+      </label>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 px-2">${HOME_CHIPS.map(chip).join('')}</div>
+      <div id="home-results">${homeResultsHtml()}</div>
+    </section>`;
+}
+function refreshHomeFind() {
+  const box = document.getElementById('home-results'); if (!box) return;
+  box.innerHTML = homeResultsHtml();
+  const g = document.getElementById('home-groups'); if (g) g.hidden = homeFind.active();
+  document.querySelectorAll('[data-chip]').forEach((b) => {
+    const on = homeFind.chips.has(b.dataset.chip);
+    b.setAttribute('aria-pressed', on);
+    b.classList.toggle('text-[#8FD19E]', on); b.classList.toggle('underline', on); b.classList.toggle('decoration-2', on); b.classList.toggle('text-secondary', !on);
+  });
+}
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'home-q') { homeFind.q = e.target.value; refreshHomeFind(); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-chip]'); if (!b) return;
+  const id = b.dataset.chip; homeFind.chips.has(id) ? homeFind.chips.delete(id) : homeFind.chips.add(id); refreshHomeFind();
+});
+
 function viewHome() {
   const total = state.locs.length;
   const rest = state.cats.slice();
@@ -1213,7 +1272,8 @@ function viewHome() {
     </section>
 
     ${state.cats.length ? `
-    <section class="relative z-10 !-mt-8">
+    ${homeSearch()}
+    <section class="relative z-10">
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         ${townsTile()}
       </div>
@@ -1223,11 +1283,13 @@ function viewHome() {
       ${head('Saved', mine.length)}
       ${cardGrid(mine.slice(0, 8))}
     </section>` : ''; })()}
+    <div id="home-groups" class="space-y-14"${homeFind.active() ? ' hidden' : ''}>
     ${groups.filter((g) => g.cats.length).map((g) => `
     <section>
       ${head(g.title, g.cats.reduce((n, c) => n + c.count, 0))}
       ${grid(g.cats)}
-    </section>`).join('')}` : `
+    </section>`).join('')}
+    </div>` : `
     <div class="py-10 text-center">
       <p class="t-base font-semibold text-primary">No place types are available yet.</p>
       <p class="mt-2 t-sm text-secondary">The app has no field records to browse.</p>
