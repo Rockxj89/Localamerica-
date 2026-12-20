@@ -74,6 +74,7 @@
   })();
 
   var isBot = !!navigator.webdriver || /bot|crawl|spider|slurp|facebookexternalhit|facebot|preview|headless|lighthouse|vercel|pingdom|uptime|python-requests|curl|wget/i.test(ua);
+  var crawler = /bot|crawl|spider|slurp|facebookexternalhit|facebot|lighthouse/i.test(ua); // search engines that run scripts
   var inAppBrowser = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|Line\//i.test(ua);
   var browserLabel = (function () {
     if (isBot) return 'Bot or automation';
@@ -198,14 +199,23 @@
     if (!slot) return;
     slot.innerHTML = TIP +
       '<div class="mt-4 border-t border-white/10 pt-4" data-testid="inapp-handoff-help" role="status">' +
-      '<p class="t-base font-semibold text-primary">' + esc(left ? 'Didn’t finish in your browser?' : 'Your browser didn’t open?') + '</p>' +
+      (left
+        ? '<p class="t-base font-semibold text-primary">Already paid in your browser?</p>' +
+          '<p class="mt-2 t-sm text-secondary">Your GPS is saved there, not here in Facebook. Open Local America in your phone’s browser to see it. Don’t pay again here.</p>' +
+          '<p class="mt-2 t-sm text-secondary">Haven’t paid yet? Go back to your browser and finish there.</p>'
+        : '<p class="t-base font-semibold text-primary">Your browser didn’t open?</p>' +
       '<p class="mt-2 t-sm text-secondary">Tap the menu (⋮) at the top right, choose “Open in browser” (it may say “Open in Chrome”), then tap Unlock again.</p>' +
       '<div class="mt-3"><button type="button" data-act="unlock-here" class="press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]">Pay here in Facebook instead</button></div>' +
-      '<p class="mt-2 t-xs text-secondary">Paying here works with a card, but Google Pay isn’t available, and the unlock is only saved inside Facebook.</p>' +
+      '<p class="mt-2 t-xs text-secondary">Paying here works with a card, but Google Pay isn’t available, and the unlock is only saved inside Facebook.</p>') +
       '</div>';
   }
 
+  var handingOff = false;
   function handOffUnlock() {
+    if (handingOff) return; // one tap, one browser tab
+    handingOff = true;
+    var btn = document.querySelector('[data-act="unlock"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Opening your browser…'; }
     logEvent('unlock_gps_click', placeId);
     var u = new URL(location.href);
     u.searchParams.set('buy', '1');
@@ -214,9 +224,11 @@
     document.addEventListener('visibilitychange', onHide);
     var intent = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;action=android.intent.action.VIEW;end';
     // The automatic tests swap in their own catcher (a desktop test browser freezes on intent:// links)
-    if (window.__laTestOpenOutside) window.__laTestOpenOutside(intent); else location.href = intent;
+    if (typeof window.__laTestOpenOutside === 'function') window.__laTestOpenOutside(intent); else location.href = intent;
     setTimeout(function () {
       document.removeEventListener('visibilitychange', onHide);
+      handingOff = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Unlock GPS for ' + CFG.UNLOCK_PRICE; }
       showHandoffHelp(left);
     }, 2000);
   }
@@ -283,7 +295,8 @@
     u.searchParams.delete('buy');
     history.replaceState(null, '', u.pathname + u.search + u.hash);
     var btn = document.querySelector('[data-act="unlock"]');
-    if (inAppBrowser || !btn) return; // free place (no Unlock button) or still inside Facebook
+    if (crawler || !btn) return; // free place (no Unlock button) or a search crawler
+    if (inAppBrowser) { if (inAppAndroid) showHandoffHelp(false); return; } // Facebook opened the link itself
     btn.scrollIntoView({ block: 'center' });
     startUnlock(btn, { noClickLog: true });
   })();

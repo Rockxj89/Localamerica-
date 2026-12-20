@@ -777,12 +777,15 @@ async function handleCheckoutReturn() {
 // so the unlock is sent to the phone's real browser first, which starts checkout by itself (?buy=ID).
 const inAppAndroid = inAppBrowser && /Android/i.test(ua);
 // The automatic tests swap in their own catcher (a desktop test browser freezes on intent:// links)
-const openOutside = (url) => { if (window.__laTestOpenOutside) window.__laTestOpenOutside(url); else location.href = url; };
+const openOutside = (url) => { if (typeof window.__laTestOpenOutside === 'function') window.__laTestOpenOutside(url); else location.href = url; };
 function browserIntent(url) {
   const u = new URL(url);
   return `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
 }
+let handingOff = false;
 function handOffUnlock(id) {
+  if (handingOff) return; // one tap, one browser tab
+  handingOff = true; state.busy = id; render();
   logEvent('unlock_gps_click', id);
   const u = new URL(location.href);
   u.searchParams.set('buy', String(id));
@@ -794,6 +797,7 @@ function handOffUnlock(id) {
   // Still here after 2 seconds (or back from the browser): show the other ways to finish
   setTimeout(() => {
     document.removeEventListener('visibilitychange', onHide);
+    handingOff = false; state.busy = null;
     state.handoff = { id, left }; render();
   }, 2000);
 }
@@ -816,6 +820,7 @@ async function startUnlock(id, opts = {}) {
 
 // Opened from Facebook's "Unlock" tap (?buy=ID) in the phone's real browser: go straight to checkout.
 // The tap was already counted inside Facebook, so it isn't counted again here.
+const crawler = /bot|crawl|spider|slurp|facebookexternalhit|facebot|lighthouse/i.test(ua); // search engines that run scripts
 function startHandedOffUnlock() {
   const q = new URLSearchParams(location.search);
   const id = Number(q.get('buy'));
@@ -823,8 +828,12 @@ function startHandedOffUnlock() {
   q.delete('buy');
   const rest = q.toString();
   history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
-  if (inAppBrowser || !Number.isInteger(id) || id <= 0) return;
+  if (crawler || !Number.isInteger(id) || id <= 0) return;
   const l = state.locs.find((x) => String(x.id) === String(id));
+  if (inAppBrowser) { // Facebook opened the link itself instead of the phone's browser
+    if (l && !hasCoords(l)) { state.handoff = { id, left: false }; location.hash = '#/p/' + id; render(); }
+    return;
+  }
   if (!l || hasCoords(l)) return; // free or already unlocked here: nothing to buy
   location.hash = '#/p/' + id;
   startUnlock(id, { noClickLog: true });
@@ -1079,10 +1088,14 @@ const showMore = (total, shown) => total > shown ? `<div class="text-center"><bu
 function handoffHelp(id) {
   return `
         <div class="mt-4 border-t border-white/10 pt-4" data-testid="inapp-handoff-help" role="status">
-          <p class="t-base font-semibold text-primary">${state.handoff.left ? 'Didn’t finish in your browser?' : 'Your browser didn’t open?'}</p>
+          ${state.handoff.left ? `
+          <p class="t-base font-semibold text-primary">Already paid in your browser?</p>
+          <p class="mt-2 t-sm text-secondary">Your GPS is saved there, not here in Facebook. Open Local America in your phone’s browser to see it. Don’t pay again here.</p>
+          <p class="mt-2 t-sm text-secondary">Haven’t paid yet? Go back to your browser and finish there.</p>` : `
+          <p class="t-base font-semibold text-primary">Your browser didn’t open?</p>
           <p class="mt-2 t-sm text-secondary">Tap the menu (⋮) at the top right, choose “Open in browser” (it may say “Open in Chrome”), then tap Unlock again.</p>
           <div class="mt-3"><button type="button" data-act="unlock-here" data-id="${id}" class="${btnSecondary}">Pay here in Facebook instead</button></div>
-          <p class="mt-2 t-xs text-secondary">Paying here works with a card, but Google Pay isn’t available, and the unlock is only saved inside Facebook.</p>
+          <p class="mt-2 t-xs text-secondary">Paying here works with a card, but Google Pay isn’t available, and the unlock is only saved inside Facebook.</p>`}
         </div>`;
 }
 

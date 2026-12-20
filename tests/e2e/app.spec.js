@@ -297,6 +297,20 @@ for (const where of ['app', 'place page']) {
   });
 }
 
+for (const where of ['app', 'place page']) {
+  test(`Facebook opened the ?buy= link itself (${where}): the help shows right away, no checkout`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ userAgent: FB_ANDROID_UA, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+    const state = await guard(context, baseURL);
+    const page = await context.newPage();
+    await page.goto(where === 'app' ? `/?buy=${paid.id}#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}?buy=1`);
+    await expect(page.getByTestId('inapp-handoff-help')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pay here in Facebook instead' })).toBeVisible();
+    expect(state.calls.some((c) => c.action === 'start')).toBe(false);
+    noErrors(state);
+    await context.close();
+  });
+}
+
 test('?buy= on a free place does nothing', async ({ page, context, baseURL }) => {
   const state = await guard(context, baseURL);
   await page.goto(`/?buy=${free.id}#/p/${free.id}`);
