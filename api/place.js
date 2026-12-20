@@ -358,6 +358,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
     <section>
       <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary">Field notes</h2>
       <p class="mt-4 whitespace-pre-line t-base leading-7 text-secondary">${notes ? esc(notes) : 'No field notes have been added for this location yet.'}</p>
+      <p class="mt-4 t-base leading-7 text-secondary" data-testid="leave-no-trace"><span class="font-semibold text-primary">Leave No Trace.</span> Pack out everything you bring in, stay on existing roads and trails, and leave it the way you found it.</p>
     </section>
     ${exploreBox(explore)}
     ${unlockBox}
