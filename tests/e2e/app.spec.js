@@ -311,6 +311,27 @@ for (const where of ['app', 'place page']) {
   });
 }
 
+for (const where of ['app', 'place page']) {
+  test(`a paid place (${where}) has a second Unlock button at the top, which opens checkout`, async ({ page, context, baseURL }) => {
+    const state = await guard(context, baseURL);
+    await page.goto(where === 'app' ? `/#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}`);
+    const top = page.getByTestId('top-unlock');
+    await expect(top).toContainText('GPS is locked');
+    await top.getByRole('button', { name: `Unlock for ${S.PRICE}` }).click();
+    await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
+    expect(Number(state.calls.find((c) => c.action === 'start').locationId)).toBe(Number(paid.id));
+    noErrors(state);
+  });
+}
+
+test('a free place has no top Unlock button', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  await page.goto(`/#/p/${free.id}`);
+  await expect(page.getByText(gpsText(free)).first()).toBeVisible();
+  await expect(page.getByTestId('top-unlock')).toHaveCount(0);
+  noErrors(state);
+});
+
 test('?buy= on a free place does nothing', async ({ page, context, baseURL }) => {
   const state = await guard(context, baseURL);
   await page.goto(`/?buy=${free.id}#/p/${free.id}`);

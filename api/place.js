@@ -345,7 +345,11 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
       <header class="space-y-4">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">${access}${roadLabel}</div>
         <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(p.name)}</h1>
-        ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>` : ''}
+        ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>` : `
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="top-unlock">
+          <span class="inline-flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
+          <button type="button" data-act="unlock" class="${btnPrimaryLg}">Unlock for ${PRICE}</button>
+        </div>`}
       </header>
     </div>
     ${photoGrid}
