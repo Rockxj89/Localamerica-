@@ -211,11 +211,17 @@
   }
 
   var handingOff = false;
-  function handOffUnlock() {
+  var unlockBtns = function () { return Array.prototype.slice.call(document.querySelectorAll('[data-act="unlock"]')); };
+  function setBusy(on, text) {
+    unlockBtns().forEach(function (b) {
+      if (on) { b.setAttribute('data-label', b.textContent); b.disabled = true; } else { b.disabled = false; b.textContent = b.getAttribute('data-label') || b.textContent; }
+    });
+    if (on && text && on.nodeType === 1) on.textContent = text;
+  }
+  function handOffUnlock(btn) {
     if (handingOff) return; // one tap, one browser tab
     handingOff = true;
-    var btn = document.querySelector('[data-act="unlock"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Opening your browser…'; }
+    setBusy(btn, 'Opening your browser…');
     logEvent('unlock_gps_click', placeId);
     var u = new URL(location.href);
     u.searchParams.set('buy', '1');
@@ -228,7 +234,7 @@
     setTimeout(function () {
       document.removeEventListener('visibilitychange', onHide);
       handingOff = false;
-      if (btn) { btn.disabled = false; btn.textContent = 'Unlock GPS for ' + CFG.UNLOCK_PRICE; }
+      setBusy(false);
       showHandoffHelp(left);
     }, 2000);
   }
@@ -236,11 +242,10 @@
   function startUnlock(btn, opts) {
     opts = opts || {};
     if (busy || placeId == null) return;
-    if (inAppAndroid && !opts.here) return handOffUnlock();
-    btn = document.querySelector('[data-act="unlock"]') || btn;
+    if (inAppAndroid && !opts.here) return handOffUnlock(btn);
+    if (!btn || btn.getAttribute('data-act') !== 'unlock') btn = document.querySelector('section [data-act="unlock"]') || document.querySelector('[data-act="unlock"]');
     busy = true;
-    var label = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Opening secure checkout…';
+    setBusy(btn, 'Opening secure checkout…');
     if (!opts.noClickLog) logEvent('unlock_gps_click', placeId);
     checkoutApi('start', { locationId: placeId, returnUrl: location.origin + '/' }).then(function (r) {
       if (r && r.ok && r.url) {
@@ -248,7 +253,7 @@
         setTimeout(function () { location.href = r.url; }, 400); // give the pixel a moment to send
         return;
       }
-      busy = false; btn.disabled = false; btn.textContent = label;
+      busy = false; setBusy(false);
       // Already bought in this browser: the app shows the GPS
       if (r && r.ok && r.alreadyActive) { location.href = '/#/p/' + placeId; return; }
       toast((r && r.error) || 'Checkout had a problem. Please try again.');
@@ -273,9 +278,8 @@
   // If someone backs out of Stripe, don't leave the button stuck on "Opening…"
   window.addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
-    busy = false;
-    var btn = document.querySelector('[data-act="unlock"]');
-    if (btn) { btn.disabled = false; btn.textContent = 'Unlock GPS for ' + CFG.UNLOCK_PRICE; }
+    busy = false; handingOff = false;
+    setBusy(false);
   });
 
   // A visit (counted on the Traffic page once per visit), then the place view
@@ -294,7 +298,7 @@
     if (!u.searchParams.has('buy')) return;
     u.searchParams.delete('buy');
     history.replaceState(null, '', u.pathname + u.search + u.hash);
-    var btn = document.querySelector('[data-act="unlock"]');
+    var btn = document.querySelector('section [data-act="unlock"]');
     if (crawler || !btn) return; // free place (no Unlock button) or a search crawler
     if (inAppBrowser) { if (inAppAndroid) showHandoffHelp(false); return; } // Facebook opened the link itself
     btn.scrollIntoView({ block: 'center' });
