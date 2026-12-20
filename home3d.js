@@ -57,7 +57,8 @@
     const n = slots.length;
     if (!n) return;
     const STEP = 0.66; // radians between tiles (about 38 degrees)
-    let pos = reduce || still ? 0 : 1.6, target = 0, vel = 0, raf = 0, drag = null, moved = false, lastDot = -1, woke = reduce || still;
+    const home = n >= 3 ? 1 : 0; // rests on the second tile so the wall curves away on both sides
+    let pos = reduce || still ? home : home + 1.6, target = home, vel = 0, raf = 0, drag = null, moved = false, lastDot = -1, woke = reduce || still;
 
     function layout() {
       const tw = slots[0].offsetWidth || 240;
@@ -141,7 +142,7 @@
 
     layout();
     // First time it comes on screen it swings into place
-    root.__wake = () => { if (woke) return; woke = true; target = 0; go(); };
+    root.__wake = () => { if (woke) return; woke = true; target = home; go(); };
   }
 
   // ---------- 3. Tilt up and settle in ----------
