@@ -41,6 +41,7 @@
 <!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
 <script src="clarity.js"></script>
 <script src="flag.js" defer></script>
+<script src="home3d.js?v=1" defer></script>
 <script src="signup.js"></script>
 <script>
   // Same palette as the Glide guide
@@ -186,6 +187,31 @@
   #app.flag-live::before { display: none; }
   #app.is-home .page-flag { display: none; }
   @media (min-width: 768px) { .page-flag { left: 50%; width: min(100%, 620px); transform: translateX(-50%); } }
+
+  /* ---- 3D home (Dec 20): camera push-in hero, curved carousels, tiles that tilt up into place. home3d.js drives it. ---- */
+  .hero { perspective: 900px; }
+  .hero-cam { position: absolute; inset: -2%; z-index: -2; will-change: transform; transform-origin: 50% 42%; }
+  .hero-cam .hero-img { z-index: auto; }
+  .hero .hero-flag { z-index: 0; opacity: .58; transform-origin: 0 0; will-change: transform;
+    filter: drop-shadow(0 14px 14px rgba(0,0,0,.55)); }
+  .hero-content { will-change: transform; }
+  .c3d { --tw: min(60vw, 300px); position: relative; left: 50%; width: 100vw; margin-left: -50vw; overflow: hidden;
+    perspective: 1000px; perspective-origin: 50% 40%; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  @media (min-width: 768px) { .c3d { --tw: 300px; perspective: 1400px; } }
+  .c3d-stage { pointer-events: none; position: relative; height: calc(var(--tw) * 1.25 + 3.5rem); transform-style: preserve-3d; }
+  .c3d-stage::after { content: ""; position: absolute; left: 15%; right: 15%; bottom: .6rem; height: 2.2rem; border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,.55), rgba(0,0,0,0) 70%); pointer-events: none; }
+  .c3d-slot { pointer-events: auto; position: absolute; top: 1.25rem; left: 50%; width: var(--tw); aspect-ratio: 4 / 5; margin-left: calc(var(--tw) / -2);
+    transform-style: preserve-3d; will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+  .c3d-slot > a { display: block; position: relative; overflow: hidden; width: 100%; height: 100%; }
+  .c3d-slot img, .c3d-slot a { -webkit-user-drag: none; }
+  .c3d-shade { position: absolute; inset: 0; border-radius: 1.25rem; background: #050906; opacity: 0; pointer-events: none; z-index: 2; }
+  .c3d-dots { display: flex; justify-content: center; gap: .45rem; margin-top: -.6rem; }
+  .c3d-dot { width: .45rem; height: .45rem; border-radius: 9999px; background: rgb(255 255 255 / .22); transition: width var(--dur-base) var(--ease-out), background-color var(--dur-base); }
+  .c3d-dot.on { width: 1.4rem; background: #D9C397; }
+  [data-rise] { transition: opacity .7s ease, transform 1s cubic-bezier(.16,.84,.24,1); transform-origin: 50% 100%; }
+  [data-rise].rise-pre { opacity: 0; transform: perspective(800px) translate3d(0, 70px, -60px) rotateX(32deg) scale(.94); }
+  @media (prefers-reduced-motion: reduce) { [data-rise].rise-pre { opacity: 1; transform: none; } }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   @media (min-width: 768px) {
@@ -1290,14 +1316,14 @@ function viewHome() {
   const left = rest.filter((c) => !used.has(c));
   if (left.length) groups.push({ title: 'More places', cats: left });
 
-  const tile = (c, wide) => {
+  const tile = (c, wide, c3d) => {
     const desc = CATEGORY_DESCRIPTIONS[c.name] || 'Field-collected locations in this group';
     const own = CATEGORY_HOME_PHOTOS[c.name];
     const src = own ? own.src : c.photo ? sizedUrl(c.photo, wide ? 1080 : 640) : '';
     const full = own ? own.src : c.photo ? photoUrl(c.photo) : '';
     const alt = own ? own.alt : c.photoOf ? `${c.photoOf} in ${catLabel(c.name)} field photo` : '';
     return `
-      <a ${catLink(c.name)} aria-label="Browse ${esc(catLabel(c.name))}" class="tile lift press relative block overflow-hidden rounded-tile bg-inset shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'aspect-[4/5] md:aspect-[3/2]'}">
+      <a ${catLink(c.name)} aria-label="Browse ${esc(catLabel(c.name))}" class="tile press relative block overflow-hidden rounded-tile bg-inset shadow-card ${c3d ? 'shadow-lift' : wide ? 'lift col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'lift aspect-[4/5] md:aspect-[3/2]'}">
         ${src
           ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(alt)}" class="img-zoom absolute inset-0 h-full w-full object-cover">`
           : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon(categoryIcon(c.name))}</div>`}
@@ -1305,13 +1331,17 @@ function viewHome() {
         <div class="absolute inset-x-0 bottom-0 p-4 text-white ${wide ? 'md:p-5' : ''}">
           <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[.14em] text-[#D9C397] tabular-nums">${icon(categoryIcon(c.name), 'ico-xs')}${c.count} ${c.count === 1 ? 'place' : 'places'}</p>
           <h3 class="mt-1.5 font-display ${wide ? 'text-[1.75rem]' : 'text-[1.4rem]'} font-semibold leading-[1.1] tracking-[-0.015em]">${esc(catLabel(c.name))}</h3>
-          <p class="mt-1 line-clamp-2 text-[15px] leading-snug text-white/80 ${wide ? '' : 'hidden md:block'}">${esc(desc)}</p>
+          <p class="mt-1 line-clamp-2 text-[15px] leading-snug text-white/80 ${wide || c3d ? '' : 'hidden md:block'}">${esc(desc)}</p>
         </div>
       </a>`;
   };
-  const grid = (cats) => `
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        ${cats.map((c) => tile(c, false)).join('')}
+  // Curved 3D carousel for one group: a bent wall of photo tiles, swipe to spin (home3d.js). Without it, it still scrolls sideways.
+  const carousel = (cats) => `
+      <div class="c3d" data-c3d data-rise>
+        <div class="c3d-stage">
+          ${cats.map((c) => `<div class="c3d-slot">${tile(c, false, true)}<div class="c3d-shade"></div></div>`).join('')}
+        </div>
+        ${cats.length > 1 ? `<div class="c3d-dots" aria-hidden="true">${cats.map((c, i) => `<span class="c3d-dot${i ? '' : ' on'}"></span>`).join('')}</div>` : ''}
       </div>`;
   const head = (title, n) => `
       <div class="mb-4 flex items-end justify-between gap-4 border-b border-white/10 pb-3">
@@ -1325,10 +1355,10 @@ function viewHome() {
   return `
   <div class="space-y-14">
     <section class="hero" aria-label="Local America">
-      <img src="${esc(heroSrc)}" alt="" class="hero-img" fetchpriority="high">
+      <div class="hero-cam" aria-hidden="true"><img src="${esc(heroSrc)}" alt="" class="hero-img" fetchpriority="high"></div>
       <canvas class="hero-flag" data-flag aria-hidden="true"></canvas>
       <div class="hero-shade" aria-hidden="true"></div>
-      <div class="relative z-10 mx-auto flex w-full max-w-[1200px] flex-col items-center px-5 pb-12 text-center md:px-8 md:pb-20">
+      <div class="hero-content relative z-10 mx-auto flex w-full max-w-[1200px] flex-col items-center px-5 pb-12 text-center md:px-8 md:pb-20">
         <svg viewBox="100 100 800 800" class="hero-logo aspect-square w-[7.5rem] md:w-[13rem]" role="img" aria-label="Local America logo">
           <defs><filter id="logo-bg-off" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${LOGO_TAN}"/></filter></defs>
           <image href="${esc(CFG.LOGO_URL)}" x="0" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMid meet" filter="url(#logo-bg-off)"/>
@@ -1341,13 +1371,13 @@ function viewHome() {
 
     ${state.cats.length ? `
     ${homeSearch()}
-    <section class="relative z-10">
+    <section class="relative z-10" data-rise>
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         ${townsTile()}
       </div>
     </section>
     ${(() => { const mine = saved.list().map((id) => state.locs.find((x) => String(x.id) === id)).filter(Boolean); return mine.length ? `
-    <section aria-label="Your saved places">
+    <section id="home-saved" aria-label="Your saved places">
       ${head('Saved', mine.length)}
       ${cardGrid(mine.slice(0, 8))}
     </section>` : ''; })()}
@@ -1355,7 +1385,7 @@ function viewHome() {
     ${groups.filter((g) => g.cats.length).map((g) => `
     <section>
       ${head(g.title, g.cats.reduce((n, c) => n + c.count, 0))}
-      ${grid(g.cats)}
+      ${carousel(g.cats)}
     </section>`).join('')}
     </div>` : `
     <div class="py-10 text-center">
@@ -2054,6 +2084,7 @@ function render() {
   view.innerHTML = html;
   document.getElementById('app').classList.toggle('is-home', view.dataset.page === 'home');
   if (window.LAFlag) window.LAFlag.scan();
+  if (window.LA3D) window.LA3D.mount(view.dataset.page === 'home');
   syncMiniLogo(view.dataset.page);
   syncFooter(a);
 
