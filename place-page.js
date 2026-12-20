@@ -183,12 +183,53 @@
   // Same steps as the app. Stripe sends the buyer back to the app (localamerica.us/#/p/ID),
   // which confirms the payment and shows the GPS there.
   var busy = false;
-  function startUnlock(btn) {
+
+  // Facebook/Instagram on Android: their built-in browser has no Google Pay and keeps its own saved
+  // data, so Unlock first sends this page to the phone's real browser, which starts checkout by
+  // itself (?buy=1). If the browser doesn't open, the box offers the menu steps or paying here.
+  var inAppAndroid = inAppBrowser && /Android/i.test(ua);
+  var slot = document.querySelector('[data-inapp-slot]');
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var TIP = '<p class="mt-2 t-sm text-secondary" data-testid="inapp-unlock-tip">Checkout opens in your phone’s browser, so Google Pay works and your unlock stays on your phone.</p>';
+  if (slot && inAppAndroid) slot.innerHTML = TIP;
+  else if (slot && inAppBrowser) slot.innerHTML = '<div class="mt-4" data-testid="inapp-unlock-tip"><p class="t-sm text-primary">Opened from Facebook or Instagram? Open this page in your phone’s browser before you buy, so your unlock stays on your phone.</p><p class="mt-2 t-sm text-secondary">Tap the menu (•••) and choose “Open in browser”.</p></div>';
+
+  function showHandoffHelp(left) {
+    if (!slot) return;
+    slot.innerHTML = TIP +
+      '<div class="mt-4 border-t border-white/10 pt-4" data-testid="inapp-handoff-help" role="status">' +
+      '<p class="t-base font-semibold text-primary">' + esc(left ? 'Didn’t finish in your browser?' : 'Your browser didn’t open?') + '</p>' +
+      '<p class="mt-2 t-sm text-secondary">Tap the menu (⋮) at the top right, choose “Open in browser” (it may say “Open in Chrome”), then tap Unlock again.</p>' +
+      '<div class="mt-3"><button type="button" data-act="unlock-here" class="press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]">Pay here in Facebook instead</button></div>' +
+      '<p class="mt-2 t-xs text-secondary">Paying here works with a card, but Google Pay isn’t available, and the unlock is only saved inside Facebook.</p>' +
+      '</div>';
+  }
+
+  function handOffUnlock() {
+    logEvent('unlock_gps_click', placeId);
+    var u = new URL(location.href);
+    u.searchParams.set('buy', '1');
+    var left = false;
+    var onHide = function () { if (document.visibilityState === 'hidden') left = true; };
+    document.addEventListener('visibilitychange', onHide);
+    var intent = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;action=android.intent.action.VIEW;end';
+    // The automatic tests swap in their own catcher (a desktop test browser freezes on intent:// links)
+    if (window.__laTestOpenOutside) window.__laTestOpenOutside(intent); else location.href = intent;
+    setTimeout(function () {
+      document.removeEventListener('visibilitychange', onHide);
+      showHandoffHelp(left);
+    }, 2000);
+  }
+
+  function startUnlock(btn, opts) {
+    opts = opts || {};
     if (busy || placeId == null) return;
+    if (inAppAndroid && !opts.here) return handOffUnlock();
+    btn = document.querySelector('[data-act="unlock"]') || btn;
     busy = true;
     var label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Opening secure checkout…';
-    logEvent('unlock_gps_click', placeId);
+    if (!opts.noClickLog) logEvent('unlock_gps_click', placeId);
     checkoutApi('start', { locationId: placeId, returnUrl: location.origin + '/' }).then(function (r) {
       if (r && r.ok && r.url) {
         logEvent('checkout_start', placeId);
@@ -207,6 +248,7 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (act === 'unlock') startUnlock(el);
+    else if (act === 'unlock-here') startUnlock(el, { here: true, noClickLog: true });
     else if (act === 'maps') {
       logEvent('open_in_maps', placeId);
       // Opens our own trails map on this spot, read from the coordinates box when tapped
@@ -232,4 +274,17 @@
     }
   } catch (e) { logEvent('app_open', null, { standalone: false, inAppBrowser: inAppBrowser }); }
   if (placeId != null) logEvent('place_view', placeId, { source: 'place_page' });
+
+  // Opened from Facebook's Unlock tap (?buy=1) in the phone's real browser: go straight to checkout.
+  // The tap was already counted inside Facebook, so it isn't counted again here.
+  (function () {
+    var u = new URL(location.href);
+    if (!u.searchParams.has('buy')) return;
+    u.searchParams.delete('buy');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+    var btn = document.querySelector('[data-act="unlock"]');
+    if (inAppBrowser || !btn) return; // free place (no Unlock button) or still inside Facebook
+    btn.scrollIntoView({ block: 'center' });
+    startUnlock(btn, { noClickLog: true });
+  })();
 })();

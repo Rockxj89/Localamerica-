@@ -538,7 +538,7 @@ const state = {
   locs: [], photos: {}, cats: [],
   distances: null, locStatus: 'idle',
   catNear: false, shown: CFG.PAGE_SIZE, installEvent: null,
-  busy: null
+  busy: null, handoff: null
 };
 
 let sb = null;
@@ -773,10 +773,36 @@ async function handleCheckoutReturn() {
   }
 }
 
-async function startUnlock(id) {
-  if (state.busy) return;
-  state.busy = id; render();
+// Facebook/Instagram on Android: their built-in browser has no Google Pay and keeps its own saved data,
+// so the unlock is sent to the phone's real browser first, which starts checkout by itself (?buy=ID).
+const inAppAndroid = inAppBrowser && /Android/i.test(ua);
+// The automatic tests swap in their own catcher (a desktop test browser freezes on intent:// links)
+const openOutside = (url) => { if (window.__laTestOpenOutside) window.__laTestOpenOutside(url); else location.href = url; };
+function browserIntent(url) {
+  const u = new URL(url);
+  return `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
+}
+function handOffUnlock(id) {
   logEvent('unlock_gps_click', id);
+  const u = new URL(location.href);
+  u.searchParams.set('buy', String(id));
+  u.hash = '#/p/' + id;
+  let left = false;
+  const onHide = () => { if (document.visibilityState === 'hidden') left = true; };
+  document.addEventListener('visibilitychange', onHide);
+  openOutside(browserIntent(u.href));
+  // Still here after 2 seconds (or back from the browser): show the other ways to finish
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', onHide);
+    state.handoff = { id, left }; render();
+  }, 2000);
+}
+
+async function startUnlock(id, opts = {}) {
+  if (state.busy) return;
+  if (inAppAndroid && !opts.here) return handOffUnlock(id);
+  state.busy = id; render();
+  if (!opts.noClickLog) logEvent('unlock_gps_click', id);
   const r = await checkoutApi('start', { locationId: id, returnUrl: location.origin + location.pathname });
   if (r.ok && r.url) {
     logEvent('checkout_start', id);
@@ -786,6 +812,22 @@ async function startUnlock(id) {
   state.busy = null;
   if (r.ok && r.alreadyActive) { await loadUnlocked(); render(); toast('Already unlocked on this phone'); return; }
   render(); toast(r.error || 'Checkout had a problem. Please try again.');
+}
+
+// Opened from Facebook's "Unlock" tap (?buy=ID) in the phone's real browser: go straight to checkout.
+// The tap was already counted inside Facebook, so it isn't counted again here.
+function startHandedOffUnlock() {
+  const q = new URLSearchParams(location.search);
+  const id = Number(q.get('buy'));
+  if (!q.has('buy')) return;
+  q.delete('buy');
+  const rest = q.toString();
+  history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+  if (inAppBrowser || !Number.isInteger(id) || id <= 0) return;
+  const l = state.locs.find((x) => String(x.id) === String(id));
+  if (!l || hasCoords(l)) return; // free or already unlocked here: nothing to buy
+  location.hash = '#/p/' + id;
+  startUnlock(id, { noClickLog: true });
 }
 
 // ================= DATA =================
@@ -1032,6 +1074,17 @@ function cardHtml(l) {
 
 const cardGrid = (items) => `<div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">${items.map(cardHtml).join('')}</div>`;
 const showMore = (total, shown) => total > shown ? `<div class="text-center"><button type="button" data-act="more" class="${btnSecondary}">Show more places</button></div>` : '';
+
+// Shown when the phone's browser didn't open (or they came back to Facebook without buying)
+function handoffHelp(id) {
+  return `
+        <div class="mt-4 border-t border-white/10 pt-4" data-testid="inapp-handoff-help" role="status">
+          <p class="t-base font-semibold text-primary">${state.handoff.left ? 'Didn’t finish in your browser?' : 'Your browser didn’t open?'}</p>
+          <p class="mt-2 t-sm text-secondary">Tap the menu (⋮) at the top right, choose “Open in browser” (it may say “Open in Chrome”), then tap Unlock again.</p>
+          <div class="mt-3"><button type="button" data-act="unlock-here" data-id="${id}" class="${btnSecondary}">Pay here in Facebook instead</button></div>
+          <p class="mt-2 t-xs text-secondary">Paying here works with a card, but Google Pay isn’t available, and the unlock is only saved inside Facebook.</p>
+        </div>`;
+}
 
 // Shown only inside the Facebook, Messenger and Instagram browsers, where location often doesn't work
 function inAppTip(cls = 'mx-auto max-w-md t-sm text-secondary') {
@@ -1492,15 +1545,16 @@ function viewPlace(id) {
       <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span></p>
       <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${CFG.UNLOCK_PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
-      ${inAppBrowser ? `
+      ${inAppBrowser && !inAppAndroid ? `
       <div class="mt-4" data-testid="inapp-unlock-tip">
         <p class="t-sm text-primary">Opened from Facebook or Instagram? Open this page in your phone’s browser before you buy, so your unlock stays on your phone.</p>
-        ${/Android/i.test(ua) ? `<div class="mt-3"><button type="button" data-act="open-browser" class="${btnSecondary}">${icon('external', 'ico-sm')}Open in browser</button></div>` : ''}
-        <p class="mt-2 t-sm text-secondary">${/Android/i.test(ua) ? 'If nothing happens, tap' : 'Tap'} the menu (⋮ or •••) and choose “Open in browser”.</p>
+        <p class="mt-2 t-sm text-secondary">Tap the menu (•••) and choose “Open in browser”.</p>
       </div>` : ''}
       <div class="mt-5">
         <button type="button" data-act="unlock" data-id="${l.id}" class="${btnPrimaryLg} w-full sm:w-auto" ${state.busy ? 'disabled' : ''}>${busyHere ? 'Opening secure checkout…' : `Unlock GPS for ${CFG.UNLOCK_PRICE}`}</button>
         <p class="mt-2 inline-flex items-center gap-1.5 t-sm text-secondary" data-testid="secure-checkout">${icon('lock', 'ico-xs')}<span>Secure checkout by Stripe</span></p>
+        ${inAppAndroid ? `<p class="mt-2 t-sm text-secondary" data-testid="inapp-unlock-tip">Checkout opens in your phone’s browser, so Google Pay works and your unlock stays on your phone.</p>` : ''}
+        ${inAppAndroid && state.handoff && String(state.handoff.id) === String(l.id) ? handoffHelp(l.id) : ''}
       </div>
       <details class="mt-4 t-sm text-secondary">
         <summary class="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">More</summary>
@@ -2117,6 +2171,7 @@ document.addEventListener('click', async (e) => {
   }
   if (act === 'reload') return location.reload();
   if (act === 'unlock') return startUnlock(Number(el.dataset.id));
+  if (act === 'unlock-here') return startUnlock(Number(el.dataset.id), { here: true, noClickLog: true });
   if (act === 'cat-near-on') { state.catNear = true; state.shown = CFG.PAGE_SIZE; return state.distances ? render() : findMe(); }
   if (act === 'cat-near-off') { state.catNear = false; state.shown = CFG.PAGE_SIZE; return render(); }
   if (act === 'more-videos') return moreVideos(el);
@@ -2144,8 +2199,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'open-browser') {
     // Asks Android to open this exact page in the phone's default browser.
     // Facebook's browser may ignore it, so the menu tip stays underneath.
-    const { host, pathname, search, hash } = location;
-    location.href = `intent://${host}${pathname}${search}${hash}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
+    openOutside(browserIntent(location.href));
     return;
   }
   if (act === 'install') {
@@ -2189,6 +2243,7 @@ loadData()
     await handleCheckoutReturn();
     await loadUnlocked();
     render();
+    startHandedOffUnlock();
   })
   .catch((err) => { state.error = err.message || String(err); render(); });
 </script>

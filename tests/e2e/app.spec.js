@@ -247,3 +247,62 @@ test('a link tag (?from=) goes with every visit event, and a place type link wit
     { message: 'the place page did not send the link tag' }).toBe(true);
   noErrors(state);
 });
+
+// Facebook's built-in browser on Android has no Google Pay and keeps its own saved data, so Unlock
+// first tries to open the page in the phone's real browser (which then starts checkout by itself).
+const FB_ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; SM-S721U Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/494.0.0.48.71;]';
+const intentTries = async (page) => {
+  const tries = [];
+  await page.exposeFunction('__laTestOpenOutside', (u) => { tries.push(u); });
+  return tries;
+};
+
+for (const where of ['app', 'place page']) {
+  test(`Facebook on Android (${where}): Unlock opens the phone's browser, with a pay-here fallback`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ userAgent: FB_ANDROID_UA, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+    const state = await guard(context, baseURL);
+    const page = await context.newPage();
+    const tries = await intentTries(page);
+    await page.goto(where === 'app' ? `/?from=ad-test#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}?from=ad-test`);
+    await expect(page.getByTestId('inapp-unlock-tip').first()).toBeVisible();
+    await page.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` }).click();
+    // The browser didn't open (no Android here), so the help shows and no checkout was started
+    await expect(page.getByTestId('inapp-handoff-help')).toBeVisible({ timeout: 8000 });
+    expect(state.calls.some((c) => c.action === 'start'), 'checkout started inside Facebook').toBe(false);
+    expect(tries.length, 'asked Android to open the phone\'s browser').toBe(1);
+    {
+      expect(tries[0]).toMatch(/^intent:\/\//);
+      expect(tries[0]).toContain('buy=');
+      expect(tries[0]).toContain('from=ad-test');
+      expect(tries[0]).toContain('scheme=https');
+    }
+    // Pay here instead: the normal checkout, inside Facebook
+    await page.getByRole('button', { name: 'Pay here in Facebook instead' }).click();
+    await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
+    const start = state.calls.find((c) => c.action === 'start');
+    expect(Number(start.locationId)).toBe(Number(paid.id));
+    expect(state.traffic.filter((e) => e.event_type === 'unlock_gps_click').length, 'Unlock tap counted once').toBe(1);
+    noErrors(state);
+    await context.close();
+  });
+
+  test(`opened in the real browser from Facebook (${where}, ?buy=): checkout starts by itself`, async ({ page, context, baseURL }) => {
+    const state = await guard(context, baseURL);
+    await page.goto(where === 'app' ? `/?from=ad-test&buy=${paid.id}#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}?from=ad-test&buy=1`);
+    await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
+    const start = state.calls.find((c) => c.action === 'start');
+    expect(Number(start.locationId)).toBe(Number(paid.id));
+    expect(state.traffic.filter((e) => e.event_type === 'unlock_gps_click').length, 'the Facebook tap is not counted twice').toBe(0);
+    noErrors(state);
+  });
+}
+
+test('?buy= on a free place does nothing', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  await page.goto(`/?buy=${free.id}#/p/${free.id}`);
+  await expect(page.getByText(gpsText(free)).first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(state.calls.some((c) => c.action === 'start')).toBe(false);
+  expect(page.url()).not.toContain('buy=');
+  noErrors(state);
+});
