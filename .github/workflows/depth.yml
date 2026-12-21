@@ -1,0 +1,42 @@
+name: Depth pictures
+# Every day: makes a depth picture (for the moving photos, depth.js) for any live place's main photo that
+# doesn't have one yet, and saves it in depth/. Only reads public data. Usually finds nothing to do.
+on:
+  schedule:
+    - cron: '41 9 * * *' # every day at 9:41 UTC (3:41 a.m. Central in winter)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: depth
+  cancel-in-progress: false
+
+jobs:
+  depth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: pip install onnxruntime pillow numpy opencv-python-headless
+      - name: Depth model (MiDaS small)
+        uses: actions/cache@v4
+        id: model
+        with:
+          path: model-small.onnx
+          key: midas-v2_1-small
+      - if: steps.model.outputs.cache-hit != 'true'
+        run: curl -fsSL -o model-small.onnx https://github.com/isl-org/MiDaS/releases/download/v2_1/model-small.onnx
+      - name: Make missing depth pictures
+        run: python3 tools/depth-sync.py model-small.onnx
+      - name: Save them
+        run: |
+          git add depth
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git -c user.name="depth-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Depth pictures for new place photos"
+          git push
