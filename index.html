@@ -41,6 +41,7 @@
 <!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
 <script src="clarity.js"></script>
 <script src="flag.js" defer></script>
+<script src="depth.js?v=1" defer></script>
 <script src="signup.js"></script>
 <script>
   // Same palette as the Glide guide
@@ -1168,7 +1169,7 @@ function townsTile() {
   return `
       <a href="/near" data-go="#/towns" aria-label="Browse towns" class="tile lift press relative col-span-2 block aspect-[16/9] overflow-hidden rounded-tile bg-inset shadow-lift md:aspect-[2/1]">
         <div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon('pin')}</div>
-        <img src="/towns-home.jpg" alt="Small Ozarks town" data-hide-on-error class="img-zoom absolute inset-0 h-full w-full object-cover">
+        <img src="/towns-home.jpg" alt="Small Ozarks town" data-hide-on-error data-depth="/towns-home.jpg" class="img-zoom absolute inset-0 h-full w-full object-cover">
         <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
         <div class="absolute inset-x-0 bottom-0 p-4 text-white">
           <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[.14em] text-[#D9C397]">${icon('pin', 'ico-xs')}${TOWN_NAMES.length} towns</p>
@@ -1299,7 +1300,7 @@ function viewHome() {
     return `
       <a ${catLink(c.name)} aria-label="Browse ${esc(catLabel(c.name))}" class="tile lift press relative block overflow-hidden rounded-tile bg-inset shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'aspect-[4/5] md:aspect-[3/2]'}">
         ${src
-          ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(alt)}" class="img-zoom absolute inset-0 h-full w-full object-cover">`
+          ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(alt)}" data-depth="${esc(own ? own.src : c.photo)}" class="img-zoom absolute inset-0 h-full w-full object-cover">`
           : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon(categoryIcon(c.name))}</div>`}
         <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
         <div class="absolute inset-x-0 bottom-0 p-4 text-white ${wide ? 'md:p-5' : ''}">
@@ -1325,7 +1326,7 @@ function viewHome() {
   return `
   <div class="space-y-14">
     <section class="hero" aria-label="Local America">
-      <img src="${esc(heroSrc)}" alt="" class="hero-img" fetchpriority="high">
+      <img src="${esc(heroSrc)}" alt="" class="hero-img" fetchpriority="high" data-depth="${esc(heroCat ? heroCat.photo : '/towns-home.jpg')}">
       <canvas class="hero-flag" data-flag aria-hidden="true"></canvas>
       <div class="hero-shade" aria-hidden="true"></div>
       <div class="relative z-10 mx-auto flex w-full max-w-[1200px] flex-col items-center px-5 pb-12 text-center md:px-8 md:pb-20">
@@ -1536,7 +1537,7 @@ function viewPlace(id) {
     ${keys.length ? `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${keys.map((k, i) => `<button type="button" data-act="pv-open" data-id="${l.id}" data-i="${i}" aria-label="Enlarge photo ${i + 1}" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${i === 0 ? 'col-span-2' : ''}"><div class="${i === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(sizedUrl(k, i === 0 ? 1080 : 640))}" data-full="${esc(photoUrl(k))}" alt="${esc(l.name)} field photo" class="img-zoom h-full w-full object-cover"></div></button>`).join('')}
+        ${keys.map((k, i) => `<button type="button" data-act="pv-open" data-id="${l.id}" data-i="${i}" aria-label="Enlarge photo ${i + 1}" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${i === 0 ? 'col-span-2' : ''}"><div class="${i === 0 ? 'relative aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(sizedUrl(k, i === 0 ? 1080 : 640))}" data-full="${esc(photoUrl(k))}" alt="${esc(l.name)} field photo"${i === 0 ? ` data-depth="${esc(k)}" data-depth-big="1"` : ''} class="img-zoom h-full w-full object-cover"></div></button>`).join('')}
       </div>
     </section>` : ''}
 
@@ -2054,6 +2055,7 @@ function render() {
   view.innerHTML = html;
   document.getElementById('app').classList.toggle('is-home', view.dataset.page === 'home');
   if (window.LAFlag) window.LAFlag.scan();
+  if (window.LADepth) window.LADepth.scan();
   syncMiniLogo(view.dataset.page);
   syncFooter(a);
 
