@@ -79,7 +79,7 @@
   // ---------- photos ----------
   const targets = new Map(); // img -> target
   // how far near parts move (share of the photo width at full scroll or tilt): big photos more, tiles less
-  const strength = (img) => img.classList.contains('hero-img') ? 0.06 : img.dataset.depthBig ? 0.055 : 0.045;
+  const strength = (img) => img.classList.contains('hero-img') ? 0.075 : img.dataset.depthBig ? 0.07 : 0.055;
 
   function drop(t) {
     if (t.canvas) t.canvas.remove();
@@ -89,9 +89,9 @@
 
   async function attach(img) {
     const key = img.dataset.depth;
-    const t = { img, key, visible: false, ready: false, off: [9, 9] };
+    const t = { img, key, visible: false, ready: false, off: [9, 9], phase: Math.random() * 6.28 };
     targets.set(img, t);
-    t.io = new IntersectionObserver((l) => { t.visible = l[0].isIntersecting; if (t.visible) { if (!t.started) start(t); else kick(); } }, { rootMargin: '200px 0px' });
+    t.io = new IntersectionObserver((l) => { t.visible = l[0].isIntersecting; if (t.visible) { if (!t.started) start(t); else kick(); } }, { rootMargin: '0px' });
     t.io.observe(img);
   }
   async function start(t) {
@@ -115,16 +115,23 @@
     t.ready = true;
     draw(t, true);
     requestAnimationFrame(() => { c.style.opacity = '1'; });
+    kick();
   }
 
   // one photo: offset from tilt plus where it sits on the screen (scrolling moves it)
-  function draw(t, force) {
+  // each photo slowly drifts on its own (like a camera gently moving), so the depth always shows
+  function drift(t, now) {
+    const s = now / 1000;
+    return [Math.sin(s * 0.55 + t.phase) * 0.75, Math.sin(s * 0.41 + t.phase * 1.7) * 0.4];
+  }
+  function draw(t, force, now = performance.now()) {
     const img = t.img, w0 = img.offsetWidth, h0 = img.offsetHeight;
     if (!w0 || !h0) return;
     const r = img.getBoundingClientRect(), vh = window.innerHeight || 800;
     const sy = clamp(((r.top + r.height / 2) - vh / 2) / (vh / 2), -1.3, 1.3);
     const k = strength(img);
-    const ox = tilt.x * k * 0.9, oy = (sy * 0.8 + tilt.y * 0.6) * k;
+    const dr = drift(t, now);
+    const ox = (dr[0] + tilt.x * 0.9) * k, oy = (dr[1] + sy * 0.8 + tilt.y * 0.6) * k;
     if (!force && Math.abs(ox - t.off[0]) < 0.0006 && Math.abs(oy - t.off[1]) < 0.0006) return;
     t.off = [ox, oy];
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -145,13 +152,17 @@
     t.ctx.drawImage(glc, 0, 0, w, h, 0, 0, w, h);
   }
 
-  let raf = 0;
-  function frame() {
+  let raf = 0, last = 0;
+  function frame(now) {
     raf = 0;
     if (!gl || document.hidden) return;
     tilt.x += (tilt.ax - tilt.x) * 0.12; tilt.y += (tilt.ay - tilt.y) * 0.12;
-    targets.forEach((t) => { if (t.ready && t.visible) draw(t, false); });
-    if (Math.abs(tilt.ax - tilt.x) + Math.abs(tilt.ay - tilt.y) > 0.003) raf = requestAnimationFrame(frame);
+    let any = false;
+    if (now - last >= 30) { // about 30 times a second is plenty for slow motion and easy on the battery
+      last = now;
+      targets.forEach((t) => { if (t.ready && t.visible) { any = true; draw(t, false, now); } });
+    } else targets.forEach((t) => { if (t.ready && t.visible) any = true; });
+    if (any) raf = requestAnimationFrame(frame); // keeps going only while a 3D photo is on screen
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
   window.addEventListener('scroll', kick, { passive: true });
