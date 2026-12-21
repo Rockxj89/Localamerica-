@@ -286,7 +286,7 @@
       gl.uniform3f(flag.u.uEye, eye[0], eye[1], eye[2]); gl.uniform1f(flag.u.uFade, fade);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flagTex); gl.uniform1i(flag.u.uTex, 0);
       gl.bindVertexArray(flagMesh.vao);
-      gl.uniform1f(flag.u.uShadow, 0); gl.drawElements(gl.TRIANGLES, flagMesh.count, gl.UNSIGNED_INT, 0);
+      // (the flag itself is the page's own waving flag from flag.js, drawn on top exactly as on the live site)
 
       // Specks of light drifting in the air
       if (false) { // drifting specks: turned off (Dec 20, looked like dirt on the screen)
@@ -312,14 +312,13 @@
 
   // Light CSS version of the hero (phones without WebGL 2)
   function heroCSS(el, signal) {
-    const cam = el.querySelector('.hero-cam'), flag = el.querySelector('.hero-flag'), content = el.querySelector('.hero-content');
+    const cam = el.querySelector('.hero-cam'), content = el.querySelector('.hero-content');
     let raf = 0;
     const draw = (now) => {
       raf = 0; if (!el.isConnected || reduce) return;
       const h = el.offsetHeight || 1, p = clamp(window.scrollY / h, 0, 1);
       const moving = stepTilt(now);
       if (cam) cam.style.transform = `translate3d(${(-tilt.x * 10).toFixed(1)}px, ${(p * h * 0.32 + tilt.y * 8).toFixed(1)}px, 0) scale(${(1 + p * 0.55).toFixed(4)})`;
-      if (flag) flag.style.transform = `translate3d(${(tilt.x * 16).toFixed(1)}px, ${(-p * h * 0.22 - tilt.y * 10).toFixed(1)}px, ${(40 + p * 260).toFixed(0)}px) rotateX(${(10 + p * 18).toFixed(2)}deg) rotateY(${(-6 + tilt.x * 6).toFixed(2)}deg)`;
       if (content) { content.style.transform = `translate3d(0, ${(p * h * 0.28).toFixed(1)}px, 0)`; content.style.opacity = (1 - p * 0.5).toFixed(3); }
       if (moving) raf = requestAnimationFrame(draw);
     };

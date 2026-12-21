@@ -41,7 +41,7 @@
 <!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
 <script src="clarity.js"></script>
 <script src="flag.js" defer></script>
-<script src="home3d.js?v=5" defer></script>
+<script src="home3d.js?v=6" defer></script>
 <script src="signup.js"></script>
 <script>
   // Same palette as the Glide guide
@@ -192,13 +192,9 @@
   .hero { perspective: 900px; }
   .hero-cam { position: absolute; inset: -2%; z-index: -2; will-change: transform; transform-origin: 50% 42%; }
   .hero-cam .hero-img { z-index: auto; }
-  .hero .hero-flag { z-index: 0; opacity: .58; transform-origin: 0 0; will-change: transform;
-    filter: drop-shadow(0 14px 14px rgba(0,0,0,.55)); }
   .hero-content { will-change: transform; }
   .hero-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; opacity: 0; transition: opacity .9s ease; pointer-events: none; }
   .hero.gl .hero-gl { opacity: 1; }
-  .hero.gl .hero-flag { display: none; }
-  .hero.gl .hero-shade { background: linear-gradient(to bottom, rgba(12,20,15,.18) 0%, rgba(12,20,15,0) 30%, rgba(12,20,15,.3) 58%, rgba(12,20,15,.92) 88%, #0C140F 100%); }
   .c3d { --tw: min(54vw, 300px); position: relative; left: 50%; width: 100vw; margin-left: -50vw; overflow: hidden;
     perspective: 1000px; perspective-origin: 50% 35%; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
   @media (min-width: 768px) { .c3d { --tw: 300px; perspective: 1400px; } }
