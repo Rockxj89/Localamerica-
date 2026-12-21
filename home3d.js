@@ -170,14 +170,14 @@
     uniform sampler2D uTex; uniform float uShadow, uFade; uniform vec3 uEye; in vec2 vUV; in vec3 vN; in vec3 vPos; out vec4 o;
     void main(){
       vec4 t = texture(uTex, vUV);
-      float fade = (1.0 - smoothstep(0.42, 1.0, vUV.y)) * smoothstep(0.0, 0.04, vUV.x);
-      if (uShadow > 0.5) { float a = t.a * fade * 0.30 * uFade; o = vec4(0.0, 0.0, 0.0, a); return; }
+      float fade = (1.0 - smoothstep(0.3, 1.0, vUV.y)) * smoothstep(0.0, 0.04, vUV.x);
+      if (uShadow > 0.5) { float a = t.a * fade * 0.22 * uFade; o = vec4(0.0, 0.0, 0.0, a); return; }
       vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
       vec3 L = normalize(vec3(-0.45, 0.65, 0.65)), V = normalize(uEye - vPos);
       float dif = 0.42 + 0.75 * max(dot(n, L), 0.0);
       float spec = pow(max(dot(reflect(-L, n), V), 0.0), 22.0) * 0.32;
       vec3 c = t.rgb * dif + spec * vec3(1.0, 0.95, 0.85);
-      float a = t.a * fade * 0.80 * uFade;
+      float a = t.a * fade * 0.62 * uFade;
       o = vec4(c * a, a);
     }`;
   const DUST_VS = `
@@ -279,9 +279,9 @@
       gl.disable(gl.DEPTH_TEST);
 
       // Flag: cloth hanging across the top, in front of the photo, with its shadow on the photo
-      const fz = -5.2, vhf = 2 * Math.tan(fov / 2) * (-fz), fw = Math.max(vhf * asp * 1.25, vhf * 0.95), fh = fw * 10 / 19;
-      const model = M.mul(M.trans(fw * 0.08, vhf * 0.5 - fh * 0.42 + 0.15, fz), M.mul(M.rotY(-0.22), M.rotX(0.14)));
-      const L = [0.32, -0.55, -1], ll = Math.hypot(L[0], L[1], L[2]);
+      const fz = -5.2, vhf = 2 * Math.tan(fov / 2) * (-fz), fw = Math.max(vhf * asp * 1.12, vhf * 0.9), fh = fw * 10 / 19;
+      const model = M.mul(M.trans(fw * 0.06, vhf * 0.5 - fh * 0.36 + 0.1, fz), M.mul(M.rotY(-0.22), M.rotX(0.14)));
+      const L = [0.12, -0.22, -1], ll = Math.hypot(L[0], L[1], L[2]);
       gl.useProgram(flag.p);
       gl.uniformMatrix4fv(flag.u.uVP, false, VP); gl.uniformMatrix4fv(flag.u.uModel, false, model);
       gl.uniform1f(flag.u.uT, t); gl.uniform1f(flag.u.uW, fw); gl.uniform1f(flag.u.uH, fh);
@@ -372,7 +372,7 @@
         c = (texture(uPhoto, uv2).rgb * 2.0 + texture(uPhoto, uv2 + px).rgb + texture(uPhoto, uv2 - px).rgb + texture(uPhoto, uv2 + py).rgb + texture(uPhoto, uv2 - py).rgb) / 6.0;
       } else c = texture(uPhoto, uv2).rgb;
       if (uHasPhoto < 0.5) c = mix(vec3(0.11, 0.16, 0.13), vec3(0.16, 0.22, 0.18), vUV.y);
-      vec4 lab = texture(uLabel, vUV);
+      vec4 lab = texture(uLabel, vUV) * (uMirror > 0.5 ? 0.5 : 1.0);
       c = c * (1.0 - lab.a) + lab.rgb;
       // light sweeping across the front tile
       float band = (vUV.x * 0.9 - vUV.y * 0.5) - (uGlint * 2.2 - 0.8);
@@ -381,7 +381,7 @@
       c += (1.0 - smoothstep(0.0, 0.035, -d)) * 0.10;
       c *= uShade;
       float a = mask;
-      if (uMirror > 0.5) { a *= 0.30 * smoothstep(0.42, 1.0, vUV.y); c *= 0.85; }
+      if (uMirror > 0.5) { a *= 0.32 * smoothstep(0.66, 1.0, vUV.y); c *= 0.85; }
       o = vec4(c * a, a);
     }`;
 
@@ -568,7 +568,7 @@
     let lost = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; root.classList.remove('gl'); canvas.remove(); }, { signal });
 
-    const R = 10, TW = 0.48, GAP = 0.075, STEP = TW + GAP, TH = R * TW * 1.25, CAMZ = R * 0.55, FLOOR = -TH / 2 - 0.18, POP = 1.4;
+    const R = 10, TW = 0.46, GAP = 0.09, STEP = TW + GAP, TH = R * TW * 1.25, CAMZ = R * 0.2, FLOOR = -TH / 2 - 0.18, POP = 1.4;
     let W = 0, H = 0, cw = 0, ch = 0, VP = null;
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -577,11 +577,16 @@
       if (w !== W || h !== H) { W = w; H = h; canvas.width = w; canvas.height = h; }
       // the front tile shows as big as a normal tile, near the top of the wall, with the floor below it
       const th = (slots[0].offsetWidth || cssW) * 1.25 * 1.04;
-      const D = R + CAMZ - POP;
-      const fov = 2 * Math.atan((TH / 2) / D * (ch / th));
-      const eye = [0, 0.5, CAMZ], tgt = [0, 0.5, -R];
-      const shift = 1 - 2 * (20 + th / 2) / ch;
-      VP = M.mul(M.shiftY(M.persp(fov, cw / ch, 0.5, 80), shift), M.look(eye, tgt, [0, 1, 0]));
+      const eye = [0, 0.5, CAMZ], V = M.look(eye, [0, 0.5, -R], [0, 1, 0]), zf = -(R - POP);
+      let fov = 2 * Math.atan((TH / 2) / (R + CAMZ - POP) * (ch / th));
+      for (let k = 0; k < 2; k++) { // fine-tune so the front tile is exactly as tall as a normal tile
+        const P = M.mul(M.persp(fov, cw / ch, 0.5, 80), V);
+        const hp = (M.proj(P, 0, TH / 2, zf)[1] - M.proj(P, 0, -TH / 2, zf)[1]) * ch / 2;
+        fov = 2 * Math.atan(Math.tan(fov / 2) * hp / th);
+      }
+      const P0 = M.mul(M.persp(fov, cw / ch, 0.5, 80), V);
+      const shift = (1 - 2 * 16 / ch) - M.proj(P0, 0, TH / 2, zf)[1]; // front tile's top edge 16px below the top
+      VP = M.mul(M.shiftY(M.persp(fov, cw / ch, 0.5, 80), shift), V);
     }
     resize();
 
@@ -628,7 +633,7 @@
         for (const t of order) {
           const x = tex[t.i];
           gl.uniform1f(u.uA, t.a); gl.uniform1f(u.uR, t.r); gl.uniform1f(u.uMirror, mirror);
-          gl.uniform1f(u.uShade, 1 - Math.min(0.55, t.ad * 0.42));
+          gl.uniform1f(u.uShade, 1 - Math.min(0.45, t.ad * 0.32));
           gl.uniform1f(u.uGlint, t.ad < 0.05 && st.glint > 0 ? st.glint : 0);
           gl.uniform1f(u.uPA, x.pa); gl.uniform1f(u.uHasPhoto, x.hasPhoto); gl.uniform1f(u.uHasDepth, x.hasDepth);
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, x.photo);
