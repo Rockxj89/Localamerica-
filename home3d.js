@@ -109,9 +109,9 @@
   function flagCanvas() {
     const w = 1024, h = 540, c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'), sh = h / 13;
-    for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 === 0 ? 'rgba(176,52,52,.9)' : 'rgba(242,236,223,.16)'; g.fillRect(0, Math.floor(i * sh), w, Math.ceil(sh) + 1); }
-    const cw = w * 0.4, ch = sh * 7; g.clearRect(0, 0, cw, ch); g.fillStyle = '#26385C'; g.fillRect(0, 0, cw, ch);
-    const sx = cw / 988, sy = ch / 700, R = 40, r = R * 0.382; g.fillStyle = 'rgba(255,255,255,.92)';
+    for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 === 0 ? 'rgba(160,46,46,.62)' : 'rgba(242,236,223,.06)'; g.fillRect(0, Math.floor(i * sh), w, Math.ceil(sh) + 1); }
+    const cw = w * 0.4, ch = sh * 7; g.clearRect(0, 0, cw, ch); g.fillStyle = '#243556'; g.fillRect(0, 0, cw, ch);
+    const sx = cw / 988, sy = ch / 700, R = 40, r = R * 0.382; g.fillStyle = 'rgba(255,255,255,.85)';
     for (let row = 0; row < 9; row++) {
       const y = 70.2 * (row + 1), long = row % 2 === 0;
       for (let k = 0; k < (long ? 6 : 5); k++) {
@@ -120,9 +120,6 @@
         g.closePath(); g.fill();
       }
     }
-    g.globalCompositeOperation = 'source-atop';
-    for (let y = 0; y < h; y += 3) { g.fillStyle = `rgba(0,0,0,${(0.05 + 0.04 * Math.sin(y * 1.7)).toFixed(3)})`; g.fillRect(0, y, w, 1); }
-    for (let x = 0; x < w; x += 3) { g.fillStyle = 'rgba(255,255,255,.025)'; g.fillRect(x, 0, 1, h); }
     return c;
   }
 
@@ -152,10 +149,10 @@
     out vec2 vUV; out vec3 vN; out vec3 vPos;
     float wave(vec2 q){
       float reach = 0.12 + 0.88 * q.x;
-      return reach * (0.20 * sin(q.x * 7.2 - uT * 2.3 + q.y * 1.4) + 0.08 * sin(q.x * 15.0 - uT * 3.6 + q.y * 3.1) + 0.04 * sin(q.y * 6.0 + uT * 1.3 + q.x * 4.0));
+      return reach * (0.11 * sin(q.x * 7.5 - uT * 1.9 + q.y * 1.2) + 0.03 * sin(q.x * 14.0 - uT * 2.9 + q.y * 2.6));
     }
     vec3 pos(vec2 q){
-      float sag = q.x * q.x * 0.06 * (0.4 + 0.6 * q.y);
+      float sag = 0.0;
       return vec3((q.x - 0.5) * uW, (0.5 - q.y - sag) * uH, wave(q) * uW * 0.22);
     }
     void main(){
@@ -170,14 +167,14 @@
     uniform sampler2D uTex; uniform float uShadow, uFade; uniform vec3 uEye; in vec2 vUV; in vec3 vN; in vec3 vPos; out vec4 o;
     void main(){
       vec4 t = texture(uTex, vUV);
-      float fade = (1.0 - smoothstep(0.3, 1.0, vUV.y)) * smoothstep(0.0, 0.04, vUV.x);
+      float fade = 1.0 - smoothstep(0.25, 1.0, vUV.y);
       if (uShadow > 0.5) { float a = t.a * fade * 0.22 * uFade; o = vec4(0.0, 0.0, 0.0, a); return; }
       vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
       vec3 L = normalize(vec3(-0.45, 0.65, 0.65)), V = normalize(uEye - vPos);
-      float dif = 0.42 + 0.75 * max(dot(n, L), 0.0);
-      float spec = pow(max(dot(reflect(-L, n), V), 0.0), 22.0) * 0.32;
-      vec3 c = t.rgb * dif + spec * vec3(1.0, 0.95, 0.85);
-      float a = t.a * fade * 0.62 * uFade;
+      float dif = 0.8 + 0.3 * max(dot(n, L), 0.0) - 0.25 * max(-dot(n, L), 0.0);
+      float spec = pow(max(dot(reflect(-L, n), V), 0.0), 30.0) * 0.06;
+      vec3 c = t.rgb * dif + spec;
+      float a = t.a * fade * 0.55 * uFade;
       o = vec4(c * a, a);
     }`;
   const DUST_VS = `
@@ -279,8 +276,8 @@
       gl.disable(gl.DEPTH_TEST);
 
       // Flag: cloth hanging across the top, in front of the photo, with its shadow on the photo
-      const fz = -5.2, vhf = 2 * Math.tan(fov / 2) * (-fz), fw = Math.max(vhf * asp * 1.12, vhf * 0.9), fh = fw * 10 / 19;
-      const model = M.mul(M.trans(fw * 0.06, vhf * 0.5 - fh * 0.36 + 0.1, fz), M.mul(M.rotY(-0.22), M.rotX(0.14)));
+      const fz = -5.2, vhf = 2 * Math.tan(fov / 2) * (-fz), fw = vhf * asp * 1.12, fh = fw * 10 / 19;
+      const model = M.mul(M.trans(0, vhf * 0.5 - fh * 0.5 + fh * 0.02, fz), M.rotX(0.04));
       const L = [0.12, -0.22, -1], ll = Math.hypot(L[0], L[1], L[2]);
       gl.useProgram(flag.p);
       gl.uniformMatrix4fv(flag.u.uVP, false, VP); gl.uniformMatrix4fv(flag.u.uModel, false, model);
@@ -289,11 +286,10 @@
       gl.uniform3f(flag.u.uEye, eye[0], eye[1], eye[2]); gl.uniform1f(flag.u.uFade, fade);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, flagTex); gl.uniform1i(flag.u.uTex, 0);
       gl.bindVertexArray(flagMesh.vao);
-      gl.uniform1f(flag.u.uShadow, 1); gl.drawElements(gl.TRIANGLES, flagMesh.count, gl.UNSIGNED_INT, 0);
       gl.uniform1f(flag.u.uShadow, 0); gl.drawElements(gl.TRIANGLES, flagMesh.count, gl.UNSIGNED_INT, 0);
 
       // Specks of light drifting in the air
-      if (!reduce) {
+      if (false) { // drifting specks: turned off (Dec 20, looked like dirt on the screen)
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(dust.p);
         gl.uniformMatrix4fv(dust.u.uVP, false, VP); gl.uniform1f(dust.u.uT, t); gl.uniform1f(dust.u.uDpr, dpr); gl.uniform1f(dust.u.uFade, fade);
@@ -568,15 +564,19 @@
     let lost = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; root.classList.remove('gl'); canvas.remove(); }, { signal });
 
+    // size of a normal tile (same rule as --tw in the page's CSS); never measured from the tiles, which this view resizes
+    const tileW = () => window.innerWidth >= 768 ? 300 : Math.min(window.innerWidth * 0.54, 300);
     const R = 10, TW = 0.46, GAP = 0.09, STEP = TW + GAP, TH = R * TW * 1.25, CAMZ = R * 0.2, FLOOR = -TH / 2 - 0.18, POP = 1.4;
     let W = 0, H = 0, cw = 0, ch = 0, VP = null;
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cw = stage.clientWidth || 1; ch = stage.clientHeight || 1;
+      const nw = stage.clientWidth || 1, nh = stage.clientHeight || 1;
+      if (VP && nw === cw && nh === ch) return; // phone address bar showing or hiding: nothing to redo
+      cw = nw; ch = nh;
       const w = Math.round(cw * dpr), h = Math.round(ch * dpr);
       if (w !== W || h !== H) { W = w; H = h; canvas.width = w; canvas.height = h; }
       // the front tile shows as big as a normal tile, near the top of the wall, with the floor below it
-      const th = (slots[0].offsetWidth || cssW) * 1.25 * 1.04;
+      const th = tileW() * 1.25 * 1.04;
       const eye = [0, 0.5, CAMZ], V = M.look(eye, [0, 0.5, -R], [0, 1, 0]), zf = -(R - POP);
       let fov = 2 * Math.atan((TH / 2) / (R + CAMZ - POP) * (ch / th));
       for (let k = 0; k < 2; k++) { // fine-tune so the front tile is exactly as tall as a normal tile
@@ -584,6 +584,7 @@
         const hp = (M.proj(P, 0, TH / 2, zf)[1] - M.proj(P, 0, -TH / 2, zf)[1]) * ch / 2;
         fov = 2 * Math.atan(Math.tan(fov / 2) * hp / th);
       }
+      if (!(fov > 0.05 && fov < 2.6)) fov = 0.9; // safety: never a runaway zoom
       const P0 = M.mul(M.persp(fov, cw / ch, 0.5, 80), V);
       const shift = (1 - 2 * 16 / ch) - M.proj(P0, 0, TH / 2, zf)[1]; // front tile's top edge 16px below the top
       VP = M.mul(M.shiftY(M.persp(fov, cw / ch, 0.5, 80), shift), V);
