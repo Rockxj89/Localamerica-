@@ -218,6 +218,15 @@
     var kind = !pg ? 'home' : pg === 'p' ? 'p' : (pg === 'c' || pg === 'places' || pg === 'towns') ? 'list' : 'other';
     box.innerHTML = '<div class="' + (kind === 'home' || kind === 'p' ? '' : 'sk-below-flag') + '">' + window.laSkeleton(kind) + '</div>';
     window.laBootDone = function () { if (box) { box.remove(); box = null; } };
+    // While the places load, the app shows the same shapes itself; the cover goes once the page has its look, so the menu works
+    window.laBootStyled = function () {
+      var until = Date.now() + 1500;
+      (function look() {
+        if (!box) return;
+        var v = document.getElementById('view');
+        if (Date.now() > until || (v && getComputedStyle(v.parentElement).position === 'relative')) window.laBootDone(); else setTimeout(look, 30);
+      })();
+    };
     setTimeout(window.laBootDone, 15000); // never leave it up if something fails
   })();
 </script>
@@ -1502,6 +1511,7 @@ function viewList(cat) {
     <section aria-label="${esc(label)} distance filter" class="!mt-5">
       <button type="button" data-act="${nearOn ? 'cat-near-off' : 'cat-near-on'}" class="${nearOn ? btnSecondary : btnBlue} w-full md:w-auto" ${loading ? 'disabled' : ''}>${icon('pin', 'ico-sm')}${nearOn ? `Show all ${esc(spots)}` : `Near me <span class="truncate text-sm font-medium opacity-80">closest ${CFG.NEAR_PAGE_SIZE} ${esc(spots)}</span>`}</button>
       ${nearOn && ready ? `<p class="mt-3 t-xs text-secondary" aria-live="polite">Showing the closest ${CFG.NEAR_PAGE_SIZE} ${esc(spots)} within a ${CFG.NEAR_MILES}-mile road radius. Local America doesn’t store your location.</p>` : ''}
+      ${!nearOn && (state.locStatus === 'denied' || state.locStatus === 'error') ? inAppTip('mt-3 t-sm text-secondary') : ''}
     </section>` : ''}
 
     ${body}
@@ -2082,6 +2092,7 @@ function render() {
     const kind = ['home', 'p', 'list'].includes(view.dataset.page) ? view.dataset.page : 'other';
     if (kind === 'p') document.getElementById('app').classList.add('has-hero');
     view.innerHTML = `<div aria-busy="true"><p class="sr-only" role="status">Loading field records…</p>${window.laSkeleton(kind)}</div>`;
+    window.laBootStyled();
     return;
   }
 

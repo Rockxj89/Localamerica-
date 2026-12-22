@@ -105,11 +105,16 @@ const BOOT = `<div id="boot" class="flag-bg" aria-hidden="true"><div>
 </div></div>
 <noscript><style>#boot { display: none; }</style></noscript>
 <script>
-  (function () {
-    var done = function () { var b = document.getElementById('boot'); if (b) b.remove(); };
-    document.addEventListener('DOMContentLoaded', function () { requestAnimationFrame(function () { setTimeout(done, 60); }); });
-    setTimeout(done, 15000); // never leave it up if something fails
-  })();
+  // Called right after the page's own HTML: the placeholder goes as soon as the page has its look (or after 1.5 seconds
+  // no matter what), so it never waits on another script and never sits over a working Unlock button.
+  window.laBootDone = function () {
+    var b = document.getElementById('boot'), until = Date.now() + 1500;
+    if (!b) return;
+    (function look() {
+      var v = document.getElementById('view');
+      if (Date.now() > until || (v && getComputedStyle(v).position === 'relative')) b.remove(); else setTimeout(look, 30);
+    })();
+  };
 </script>
 `;
 
@@ -293,6 +298,7 @@ ${placePage ? BOOT + TAILWIND : ''}
   </main>
   ${placePage ? bottomNav() : ''}
 </div>
+${placePage ? '<script>window.laBootDone();</script>' : ''}
 
 <div id="toast" class="hidden fixed ${placePage ? 'bottom-24' : 'bottom-8'} inset-x-0 z-[60] flex justify-center pointer-events-none">
   <div class="bg-primary text-white text-base rounded-full px-5 py-2.5 shadow-float"></div>

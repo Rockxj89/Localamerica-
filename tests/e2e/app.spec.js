@@ -394,3 +394,12 @@ for (const where of ['app', 'place page']) {
     noErrors(state);
   });
 }
+
+test('a stuck side script never leaves the placeholder over the Unlock button', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  await context.route('**/signup.js', () => {}); // never answers
+  await page.goto(`/places/${S.toSlug(paid.name)}`, { waitUntil: 'commit' });
+  await page.getByTestId('top-unlock').getByRole('button').click({ trial: true, timeout: 6000 });
+  await expect(page.locator('#boot')).toHaveCount(0);
+  noErrors(state);
+});
