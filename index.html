@@ -186,6 +186,8 @@
   .hero-text { position: relative; z-index: 1; width: 100%; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8), 0 2px 18px rgba(0,0,0,.6); }
   .hero-text a, .hero-text button, .hero-text .select-text { pointer-events: auto; }
   .hero-text button { text-shadow: none; }
+  /* A second tap on Unlock (button is off while checkout opens) must not fall through to the photo */
+  .hero-text [data-testid="top-unlock"], .hero-text button:disabled { pointer-events: auto; }
   /* The bottom menu slides away while an Unlock button is behind it (bottom-nav.js), so it never covers one */
   .bottom-nav { transition: translate var(--dur-base) var(--ease-out), opacity var(--dur-base); }
   .bottom-nav.nav-away { translate: 0 160%; opacity: 0; pointer-events: none; }
