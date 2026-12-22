@@ -65,6 +65,9 @@ async function guard(context, baseURL) {
       return route.fulfill({ path: require('path').join(process.env.LA_LOCAL_CDN_DIR, 'supabase.js'), contentType: 'text/javascript' });
     }
     if (process.env.LA_LOCAL_CDN_DIR && (url.hostname === 'cdn.tailwindcss.com' || url.hostname.startsWith('fonts.'))) {
+      // tailwind.js in that folder (optional): the built styles as a script, so taps land where they do for real
+      const tw = require('path').join(process.env.LA_LOCAL_CDN_DIR, 'tailwind.js');
+      if (url.hostname === 'cdn.tailwindcss.com' && require('fs').existsSync(tw)) return route.fulfill({ path: tw, contentType: 'text/javascript' });
       return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.tailwind = window.tailwind || {};' });
     }
     if (url.origin === base || ALLOWED_HOSTS.has(url.hostname)) {
@@ -358,6 +361,18 @@ for (const where of ['app', 'place page']) {
     }
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(nav).not.toHaveClass(/nav-away/);
+    noErrors(state);
+  });
+}
+
+// Dec 21, 2026: photo-shaped placeholders show while things load, then get out of the way
+for (const where of ['/', '/#/c/wheeling', 'place page']) {
+  test(`loading placeholders go away once the page is drawn (${where})`, async ({ page, context, baseURL }) => {
+    const state = await guard(context, baseURL);
+    await page.goto(where === 'place page' ? `/places/${S.toSlug(paid.name)}` : where);
+    await expect(page.locator('h1').first()).toBeVisible();
+    await expect(page.locator('#boot')).toHaveCount(0);
+    if (where.includes('wheeling')) await expect(page.getByRole('button', { name: `closest ${S.NEAR_COUNT} wheeling spots` })).toBeVisible();
     noErrors(state);
   });
 }

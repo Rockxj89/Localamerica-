@@ -34,8 +34,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <!-- Meta (Facebook) Pixel: same pixel as the Glide guide -->
 <script src="pixel.js"></script>
 <!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
@@ -43,36 +41,6 @@
 <script src="flag.js" defer></script>
 <script src="bottom-nav.js" defer></script>
 <script src="signup.js"></script>
-<script>
-  // Same palette as the Glide guide
-  tailwind.config = { theme: { extend: {
-    fontFamily: {
-      sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-      display: ['Fraunces', 'ui-serif', 'Georgia', 'serif']
-    },
-    borderRadius: { card: '24px', tile: '20px' },
-    boxShadow: {
-      ring: '0 0 0 1px rgb(255 255 255 / .07)',
-      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
-      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
-      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
-      btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
-    },
-    colors: {
-      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
-      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
-      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
-      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
-      okweak: '#14301F', okink: '#86D9A2',
-      infoweak: '#13283A', infoink: '#96C7EE',
-      warnweak: '#33220F', warnink: '#F5A962',
-      errweak: '#3A1A17', errink: '#F58C7F',
-      // Colored words for the access and road labels (no highlighted background)
-      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466',
-      actionblue: '#1D5FA8', actionbluehover: '#174D8A'
-    }
-  } } };
-</script>
 <style>
   :root {
     --ease-out: cubic-bezier(.2, .8, .2, 1);
@@ -159,6 +127,22 @@
   @media (min-width: 768px) { .mini-logo { top: 4.5rem; width: 160px; height: 160px; } }
   .view-enter { animation: view-in var(--dur-slow) var(--ease-out); }
   @keyframes view-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  /* ---- Loading: photo-shaped placeholders (plain CSS, so they show before anything else has loaded) ---- */
+  .ph { background-image: linear-gradient(90deg, rgb(255 255 255 / .03) 25%, rgb(255 255 255 / .1) 37%, rgb(255 255 255 / .03) 63%); background-size: 400% 100%; animation: ph-sweep 1.6s ease 8; }
+  @keyframes ph-sweep { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+  .sk { display: block; border-radius: 9999px; background-color: #1B2820; }
+  .sk-hero { position: relative; left: 50%; width: 100vw; margin-left: -50vw; margin-top: -1.5rem; box-sizing: border-box; padding: 0 1.25rem .5rem; display: flex; flex-direction: column; justify-content: flex-end; gap: .9rem; background-color: #16211A; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+  .sk-hero .sk { background-color: #26382D; }
+  .sk-hero-home { height: min(54svh, 620px); min-height: 380px; align-items: center; padding-bottom: 5rem; }
+  .sk-hero-place { height: clamp(450px, 70svh, 700px); }
+  .sk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1.5rem -.625rem 0; }
+  .sk-grid > span { aspect-ratio: 2 / 3; border-radius: 20px; background-color: #1B2820; }
+  .sk-grid > .sk-wide { grid-column: span 2; aspect-ratio: 16 / 9; }
+  @media (min-width: 768px) { .sk-grid { grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.5rem 0 0; } .sk-grid > span { aspect-ratio: 3 / 2; } }
+  #boot { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #0C140F; --stars: linear-gradient(transparent, transparent); }
+  #boot > div { position: relative; box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 1.5rem 1.25rem; }
+  #boot > .sk-below-flag { padding-top: 47vw; }
+  @media (min-width: 768px) { #boot > .sk-below-flag { padding-top: 230px; } }
   .skel { background: linear-gradient(90deg, rgb(255 255 255 / .04) 25%, rgb(255 255 255 / .09) 37%, rgb(255 255 255 / .04) 63%); background-size: 400% 100%; animation: shimmer 1.6s ease infinite; }
   @keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
   /* ---- Home: full-width photo with the faded flag and the logo ---- */
@@ -217,6 +201,58 @@
 </style>
 </head>
 <body class="font-sans">
+<!-- Photo-shaped placeholders while the app loads. Shown right away, gone as soon as the page is drawn. -->
+<div id="boot" class="flag-bg" aria-hidden="true"></div>
+<noscript><style>#boot { display: none; }</style></noscript>
+<script>
+  window.laSkeleton = function (kind) {
+    var bar = function (w, h) { return '<span class="sk ph" style="width:' + w + ';height:' + h + '"></span>'; };
+    var tiles = function (n, wide) { return '<div class="sk-grid">' + (wide ? '<span class="sk-wide ph"></span>' : '') + new Array(n + 1).join('<span class="ph"></span>') + '</div>'; };
+    if (kind === 'home') return '<div class="sk-hero sk-hero-home ph">' + bar('7.5rem', '7.5rem') + bar('15rem', '3rem') + bar('18rem', '1rem') + '</div>' + bar('100%', '3rem') + tiles(4, true);
+    if (kind === 'p') return '<div class="sk-hero sk-hero-place ph">' + bar('55%', '1rem') + bar('70%', '2.6rem') + bar('40%', '1.1rem') + bar('100%', '3.5rem') + '</div>' + tiles(2);
+    if (kind === 'list') return bar('60%', '2.2rem') + '<div style="height:1rem"></div>' + bar('100%', '3rem') + tiles(6);
+    return bar('60%', '2.2rem') + tiles(4);
+  };
+  (function () {
+    var box = document.getElementById('boot'), pg = (location.hash.slice(1) || '/').split('/')[1];
+    var kind = !pg ? 'home' : pg === 'p' ? 'p' : (pg === 'c' || pg === 'places' || pg === 'towns') ? 'list' : 'other';
+    box.innerHTML = '<div class="' + (kind === 'home' || kind === 'p' ? '' : 'sk-below-flag') + '">' + window.laSkeleton(kind) + '</div>';
+    window.laBootDone = function () { if (box) { box.remove(); box = null; } };
+    setTimeout(window.laBootDone, 15000); // never leave it up if something fails
+  })();
+</script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  // Same palette as the Glide guide
+  tailwind.config = { theme: { extend: {
+    fontFamily: {
+      sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      display: ['Fraunces', 'ui-serif', 'Georgia', 'serif']
+    },
+    borderRadius: { card: '24px', tile: '20px' },
+    boxShadow: {
+      ring: '0 0 0 1px rgb(255 255 255 / .07)',
+      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
+      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
+      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
+      btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
+    },
+    colors: {
+      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
+      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
+      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
+      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
+      okweak: '#14301F', okink: '#86D9A2',
+      infoweak: '#13283A', infoink: '#96C7EE',
+      warnweak: '#33220F', warnink: '#F5A962',
+      errweak: '#3A1A17', errink: '#F58C7F',
+      // Colored words for the access and road labels (no highlighted background)
+      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466',
+      actionblue: '#1D5FA8', actionbluehover: '#174D8A'
+    }
+  } } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <!-- Plain links for readers that don't run the app (some AI tools). The app itself never shows this.
      api/category.js swaps the part between the LINKS markers for that place type's own place links. -->
 <noscript>
@@ -412,10 +448,12 @@ function categoryIcon(c) {
   return 'compass';
 }
 
-// Owner-chosen Home tile photos (served from localamerica.us). Other tiles use their first place's photo.
-// If one is replaced, give the new file a new name so returning visitors don't keep the old one.
+// Owner-chosen Home tile photos (Dec 21, 2026): a real photo from this place (i = which of its photos, from 0).
+// Other tiles use their first place's photo. Dead-end trails has only map pictures so far.
 const CATEGORY_HOME_PHOTOS = {
-  'Unmarked trails': { src: '/unmarked-home.jpg', alt: 'Dotted trail through the forest' },
+  'Unmarked trails': { place: 'Trail #10', i: 1 },
+  'Mud holes/trails': { place: 'Mud Hole #10', i: 0 },
+  'Wheeling': { place: 'Wheeling #7', i: 0 }
 };
 
 const CATEGORY_DESCRIPTIONS = {
@@ -985,14 +1023,14 @@ const eyebrow = (text) => `<p class="mb-3 t-xs font-semibold uppercase tracking-
 // Access label: colored words only, no highlighted pill. Free = blue, Paid = black.
 function accessBadge(l, compact = false) {
   const free = isFree(l);
-  const sz = compact ? 'text-[13px] font-semibold leading-tight' : 'whitespace-nowrap t-xs font-semibold';
+  const sz = compact ? 'text-xs font-semibold leading-tight' : 'whitespace-nowrap t-xs font-semibold';
   return `<span class="inline-flex w-fit max-w-full items-center gap-1 ${sz} ${free ? 'text-freeblue' : 'text-paid'}">${icon(free ? 'unlock' : 'lock', 'ico-xs')}<span class="${compact ? '' : 'truncate'}">${free ? 'Free access' : 'Paid access'}</span></span>`;
 }
 
 // Road label: colored words only, no highlighted pill.
 function roadBadge(l, compact = false) {
   const r = roadInfo(l);
-  const sz = compact ? 'text-[13px] font-semibold leading-tight' : 'whitespace-nowrap t-xs font-semibold';
+  const sz = compact ? 'text-xs font-semibold leading-tight' : 'whitespace-nowrap t-xs font-semibold';
   return `<span class="inline-flex w-fit max-w-full items-center gap-1 ${sz} ${r.tone}">${icon(r.icon, compact ? 'ico-xs' : 'ico-sm')}<span class="${compact ? '' : 'truncate'}">${r.label}</span></span>`;
 }
 
@@ -1076,29 +1114,32 @@ function cardHtml(l) {
   const du = distanceUi(l);
   const src = ph ? sizedUrl(ph.object_key, 640) : '';
   const full = ph ? photoUrl(ph.object_key) : '';
+  const near = state.facts?.[l.id]?.near_town;
   return `
   <article class="lift relative flex min-w-0 select-none flex-col overflow-hidden rounded-tile bg-raised shadow-card">
     ${saveBtn(l, true)}
-    <a ${placeLink(l)} aria-label="Open ${esc(l.name)} details" class="relative block aspect-[4/5] min-w-0 overflow-hidden bg-inset md:aspect-[3/2]">
+    <a ${placeLink(l)} aria-label="Open ${esc(l.name)} details" class="relative block aspect-[2/3] min-w-0 overflow-hidden bg-inset ph md:aspect-[4/5]">
       ${src
         ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(l.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">`
         : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon('pin')}</div>`}
-      <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
-      <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white md:p-4 md:text-xl">${esc(l.name)}</h3>
+      <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(8,13,10,.94) 0%, rgba(8,13,10,.72) 26%, rgba(8,13,10,.12) 52%, transparent 70%);"></div>
+      <div class="absolute inset-x-0 bottom-0 p-3 md:p-4">
+        <h3 class="line-clamp-2 font-display text-[1.35rem] font-semibold leading-[1.1] tracking-[-0.015em] text-white">${esc(l.name)}</h3>
+        <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">${accessBadge(l, true)}${near ? `<span class="inline-flex items-center gap-1 text-xs font-semibold leading-tight text-secondary">${icon('pin', 'ico-xs')}Near ${esc(near)}</span>` : ''}${roadBadge(l, true)}</div>
+      </div>
     </a>
-    <div class="flex min-w-0 flex-1 flex-col gap-2 p-3 md:p-4">
-      <div class="flex flex-col items-start gap-1.5">${accessBadge(l, true)}${roadBadge(l, true)}${state.facts?.[l.id]?.near_town ? `<span class="inline-flex items-center gap-1 text-[13px] font-semibold leading-tight text-secondary">${icon('pin', 'ico-xs')}Near ${esc(state.facts[l.id].near_town)}</span>` : ''}</div>
-      ${hasCoords(l) ? `<span data-clarity-mask="true" class="inline-flex flex-wrap items-center gap-x-1 t-xs text-secondary tabular-nums">${icon('pin', 'ico-xs')}<span>GPS:</span><span class="select-text" title="Long-press the coordinates to copy them">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</span></span>` : ''}
+    <div class="flex min-w-0 flex-1 flex-col gap-1 p-2 md:p-3">
+      ${hasCoords(l) ? `<span data-clarity-mask="true" class="inline-flex flex-wrap items-center gap-x-1 px-1 text-xs text-secondary tabular-nums">${icon('pin', 'ico-xs')}<span>GPS:</span><span class="select-text" title="Long-press the coordinates to copy them">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</span></span>` : ''}
       <div class="hidden md:block"><p class="clamp3 t-sm text-secondary">${esc(excerpt(l.description))}</p></div>
-      <div class="mt-auto min-w-0 pt-1">
-        ${du.label ? `<button type="button" data-act="${du.act || 'dist'}" data-id="${l.id}" aria-label="${du.act === 'buy' ? 'Buy now: ' + esc(l.name) : 'Show distance to ' + esc(l.name)}" class="${btnTile}" ${du.busy ? 'disabled' : ''}>${du.act === 'buy' ? '' : icon('nav', 'ico-sm')}${esc(du.label)}</button>` : ''}
-        ${du.hint ? `<p class="${du.miles ? 'mt-1 t-sm font-semibold text-secondary' : 'mt-2 t-xs text-secondary'}" ${du.miles ? 'data-miles' : 'role="status"'}>${esc(du.hint)}</p>` : ''}
+      <div class="mt-auto min-w-0">
+        ${du.hint ? `<p class="${du.miles ? 'px-1 pb-1 t-sm font-semibold text-secondary' : 'px-1 pb-1 t-xs text-secondary'}" ${du.miles ? 'data-miles' : 'role="status"'}>${esc(du.hint)}</p>` : ''}
+        ${du.label ? `<button type="button" data-act="${du.act || 'dist'}" data-id="${l.id}" aria-label="${du.act === 'buy' ? 'Buy now: ' + esc(l.name) : 'Show distance to ' + esc(l.name)}" class="${btnTile} w-full" ${du.busy ? 'disabled' : ''}>${du.act === 'buy' ? '' : icon('nav', 'ico-sm')}${esc(du.label)}</button>` : ''}
       </div>
     </div>
   </article>`;
 }
 
-const cardGrid = (items) => `<div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">${items.map(cardHtml).join('')}</div>`;
+const cardGrid = (items) => `<div class="-mx-2.5 grid grid-cols-2 gap-2 md:mx-0 md:grid-cols-3 md:gap-4 lg:grid-cols-4">${items.map(cardHtml).join('')}</div>`;
 const showMore = (total, shown) => total > shown ? `<div class="text-center"><button type="button" data-act="more" class="${btnSecondary}">Show more places</button></div>` : '';
 
 // Shown when the phone's browser didn't open (or they came back to Facebook without buying)
@@ -1310,11 +1351,14 @@ function viewHome() {
   const tile = (c, wide) => {
     const desc = CATEGORY_DESCRIPTIONS[c.name] || 'Field-collected locations in this group';
     const own = CATEGORY_HOME_PHOTOS[c.name];
-    const src = own ? own.src : c.photo ? sizedUrl(c.photo, wide ? 1080 : 640) : '';
-    const full = own ? own.src : c.photo ? photoUrl(c.photo) : '';
-    const alt = own ? own.alt : c.photoOf ? `${c.photoOf} in ${catLabel(c.name)} field photo` : '';
+    const ownPlace = own && state.locs.find((x) => x.name === own.place);
+    const ownKey = ownPlace && state.photos[ownPlace.id]?.[own.i]?.object_key;
+    const key = ownKey || c.photo, of = ownKey ? own.place : c.photoOf;
+    const src = key ? sizedUrl(key, wide ? 1080 : 640) : '';
+    const full = key ? photoUrl(key) : '';
+    const alt = of ? `${of} in ${catLabel(c.name)} field photo` : '';
     return `
-      <a ${catLink(c.name)} aria-label="Browse ${esc(catLabel(c.name))}" class="tile lift press relative block overflow-hidden rounded-tile bg-inset shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'aspect-[4/5] md:aspect-[3/2]'}">
+      <a ${catLink(c.name)} aria-label="Browse ${esc(catLabel(c.name))}" class="tile lift press relative block overflow-hidden rounded-tile bg-inset ph shadow-card ${wide ? 'col-span-2 aspect-[16/10] md:aspect-[2/1]' : 'aspect-[4/5] md:aspect-[3/2]'}">
         ${src
           ? `<img loading="lazy" src="${esc(src)}" data-full="${esc(full)}" alt="${esc(alt)}" class="img-zoom absolute inset-0 h-full w-full object-cover">`
           : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon(categoryIcon(c.name))}</div>`}
@@ -1403,6 +1447,9 @@ const LONG_SHOT_NOTE = `
     </section>`;
 const isLongShot = (c) => c === 'Long Shot Fields' || c === 'Yardage fields';
 
+// Place types whose name isn't a plural by itself read wrong in "closest 5 ...", so they get "spots"
+const nearNoun = (c) => { const n = catLabel(c).toLowerCase(); return n === 'wheeling' || n === 'legends & lore' ? n + ' spots' : n; };
+
 // One place type (cat given) or every place (cat = null)
 function viewList(cat) {
   const label = cat ? catLabel(cat.name) : '';
@@ -1417,10 +1464,7 @@ function viewList(cat) {
   }
   const shown = items.slice(0, state.shown);
   const scope = [nearOn ? `Within ${CFG.NEAR_MILES}-mile radius` : '', label].filter(Boolean).join(' · ');
-  const nearMsg = ready
-    ? (nearOn ? `Showing the closest ${CFG.NEAR_PAGE_SIZE} ${label.toLowerCase()} within a ${CFG.NEAR_MILES}-mile road radius. Local America doesn’t store your location.`
-              : `Show the closest ${CFG.NEAR_PAGE_SIZE} ${label.toLowerCase()} to you. Local America doesn’t store your location.`)
-    : locMessage(`Show the closest ${CFG.NEAR_PAGE_SIZE} ${label.toLowerCase()} to you. Local America doesn’t store your location.`);
+  const spots = cat ? nearNoun(cat.name) : '';
   const loading = state.locStatus === 'loading';
 
   let body;
@@ -1443,7 +1487,7 @@ function viewList(cat) {
   }
 
   return `
-  <div class="space-y-8">
+  <div class="space-y-6">
     <header class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
       <div class="min-w-0 flex-1">
         ${eyebrow('Local America')}
@@ -1455,13 +1499,9 @@ function viewList(cat) {
     ${cat && isLongShot(cat.name) ? LONG_SHOT_NOTE : ''}
 
     ${cat ? `
-    <section class="flex flex-col gap-4 rounded-card bg-raised p-5 shadow-card sm:flex-row sm:items-center sm:justify-between" aria-label="${esc(label)} distance filter">
-      <div class="min-w-0">
-        <h2 class="t-base font-semibold text-primary">Near me</h2>
-        <p class="mt-1 t-sm text-secondary" aria-live="polite">${esc(nearMsg)}</p>
-        ${ready ? '' : inAppTip('mt-2 t-sm text-secondary')}
-      </div>
-      <button type="button" data-act="${nearOn ? 'cat-near-off' : 'cat-near-on'}" class="${nearOn ? btnSecondary : btnBlue}" ${loading ? 'disabled' : ''}>${icon('pin', 'ico-sm')}${nearOn ? `Show all ${esc(label)}` : 'Near me'}</button>
+    <section aria-label="${esc(label)} distance filter" class="!mt-5">
+      <button type="button" data-act="${nearOn ? 'cat-near-off' : 'cat-near-on'}" class="${nearOn ? btnSecondary : btnBlue} w-full md:w-auto" ${loading ? 'disabled' : ''}>${icon('pin', 'ico-sm')}${nearOn ? `Show all ${esc(spots)}` : `Near me <span class="truncate text-sm font-medium opacity-80">closest ${CFG.NEAR_PAGE_SIZE} ${esc(spots)}</span>`}</button>
+      ${nearOn && ready ? `<p class="mt-3 t-xs text-secondary" aria-live="polite">Showing the closest ${CFG.NEAR_PAGE_SIZE} ${esc(spots)} within a ${CFG.NEAR_MILES}-mile road radius. Local America doesn’t store your location.</p>` : ''}
     </section>` : ''}
 
     ${body}
@@ -1487,7 +1527,7 @@ function exploreBox(currentId) {
     <section>
       <div class="grid grid-cols-2 gap-3">
         ${picks.map((x) => `<a ${placeLink(x)} class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
-          <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset">
+          <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset ph">
             <img loading="lazy" src="${esc(sizedUrl(state.photos[x.id][0].object_key, 640))}" alt="${esc(x.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
             <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white">${esc(x.name)}</h3>
@@ -1516,7 +1556,7 @@ function viewPlace(id) {
 
   return `
   <article class="mx-auto max-w-3xl space-y-8">
-    <header class="hero place-hero${keys.length ? '' : ' no-photo'}" data-testid="place-hero">
+    <header class="hero place-hero${keys.length ? ' ph' : ' no-photo'}" data-testid="place-hero">
       ${keys.length ? `<img src="${esc(sizedUrl(keys[0], 1600))}" data-full="${esc(photoUrl(keys[0]))}" alt="${esc(l.name)} field photo" class="hero-img" fetchpriority="high">` : ''}
       <canvas class="hero-flag" data-flag aria-hidden="true"></canvas>
       <div class="hero-shade" aria-hidden="true"></div>
@@ -1558,7 +1598,7 @@ function viewPlace(id) {
     ${keys.length > 1 ? `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${keys.map((k, i) => i === 0 ? '' : `<button type="button" data-act="pv-open" data-id="${l.id}" data-i="${i}" aria-label="Enlarge photo ${i + 1}" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${i === 1 && keys.length % 2 === 0 ? 'col-span-2' : ''}"><div class="${i === 1 && keys.length % 2 === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(sizedUrl(k, i === 1 && keys.length % 2 === 0 ? 1080 : 640))}" data-full="${esc(photoUrl(k))}" alt="${esc(l.name)} field photo" class="img-zoom h-full w-full object-cover"></div></button>`).join('')}
+        ${keys.map((k, i) => i === 0 ? '' : `<button type="button" data-act="pv-open" data-id="${l.id}" data-i="${i}" aria-label="Enlarge photo ${i + 1}" class="lift press block overflow-hidden rounded-tile bg-inset ph shadow-card ${i === 1 && keys.length % 2 === 0 ? 'col-span-2' : ''}"><div class="${i === 1 && keys.length % 2 === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(sizedUrl(k, i === 1 && keys.length % 2 === 0 ? 1080 : 640))}" data-full="${esc(photoUrl(k))}" alt="${esc(l.name)} field photo" class="img-zoom h-full w-full object-cover"></div></button>`).join('')}
       </div>
     </section>` : ''}
 
@@ -2029,6 +2069,7 @@ function syncFooter(a) {
 let lastRouteKey = '';
 function render() {
   const view = $('#view');
+  if (state.ready || state.error) window.laBootDone();
   if (state.error) {
     view.innerHTML = `<div class="text-center"><p class="t-sm text-errink">We couldn’t load the field records.</p><button type="button" data-act="reload" class="mt-3 t-sm font-medium text-errink underline">Try again</button></div>`;
     return;
@@ -2038,15 +2079,9 @@ function render() {
     view.dataset.page = (pg === 'c' || pg === 'places' || pg === 'towns') ? 'list' : (pg || 'home');
     syncMiniLogo(view.dataset.page);
     document.getElementById('app').classList.remove('is-home', 'has-hero');
-    view.innerHTML = `
-    <div class="space-y-6" aria-busy="true">
-      <p class="sr-only" role="status">Loading field records…</p>
-      <div class="skel mx-auto h-24 w-2/3 rounded-2xl"></div>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="skel col-span-2 aspect-[16/10] rounded-tile"></div>
-        ${'<div class="skel aspect-[4/5] rounded-tile"></div>'.repeat(4)}
-      </div>
-    </div>`;
+    const kind = ['home', 'p', 'list'].includes(view.dataset.page) ? view.dataset.page : 'other';
+    if (kind === 'p') document.getElementById('app').classList.add('has-hero');
+    view.innerHTML = `<div aria-busy="true"><p class="sr-only" role="status">Loading field records…</p>${window.laSkeleton(kind)}</div>`;
     return;
   }
 
