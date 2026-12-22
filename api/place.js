@@ -74,6 +74,50 @@ function shortText(text, len) {
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), len - 20)).trim() + '…';
 }
 
+// The look (Tailwind and its colors). In the head on most pages; on place pages it comes right after the
+// placeholder below, so a slow connection sees a photo-shaped placeholder instead of a blank screen.
+const TAILWIND = `<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  tailwind.config = { theme: { extend: {
+    fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'], display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'] },
+    borderRadius: { card: '24px', tile: '20px' },
+    boxShadow: {
+      ring: '0 0 0 1px rgb(255 255 255 / .07)',
+      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
+      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
+      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
+      btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
+    },
+    colors: {
+      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
+      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
+      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
+      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
+      okweak: '#14301F', okink: '#86D9A2', infoweak: '#13283A', infoink: '#96C7EE',
+      warnweak: '#33220F', warnink: '#F5A962', errweak: '#3A1A17', errink: '#F58C7F',
+      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466'
+    }
+  } } };
+</script>
+`;
+const BOOT = `<div id="boot" class="flag-bg" aria-hidden="true"><div>
+  <div class="sk-hero sk-hero-place ph"><span class="sk ph" style="width:55%;height:1rem"></span><span class="sk ph" style="width:70%;height:2.6rem"></span><span class="sk ph" style="width:40%;height:1.1rem"></span><span class="sk ph" style="width:100%;height:3.5rem"></span></div>
+</div></div>
+<noscript><style>#boot { display: none; }</style></noscript>
+<script>
+  // Called right after the page's own HTML: the placeholder goes as soon as the page has its look (or after 1.5 seconds
+  // no matter what), so it never waits on another script and never sits over a working Unlock button.
+  window.laBootDone = function () {
+    var b = document.getElementById('boot'), until = Date.now() + 1500;
+    if (!b) return;
+    (function look() {
+      var v = document.getElementById('view');
+      if (Date.now() > until || (v && getComputedStyle(v).position === 'relative')) b.remove(); else setTimeout(look, 30);
+    })();
+  };
+</script>
+`;
+
 // Bottom menu on place pages: the same one the app shows on phones
 function bottomNav() {
   const link = (href, ic, label) => `<a href="${href}" class="press flex-1 flex flex-col items-center gap-0.5 rounded-full px-2 py-1.5 text-xs font-semibold text-secondary">${icon(ic)}${label}</a>`;
@@ -114,32 +158,10 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+${placePage ? '' : TAILWIND}
 <script src="/pixel.js"></script>
 <script src="/clarity.js"></script>
 <script src="/flag.js" defer></script>
-<script>
-  tailwind.config = { theme: { extend: {
-    fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'], display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'] },
-    borderRadius: { card: '24px', tile: '20px' },
-    boxShadow: {
-      ring: '0 0 0 1px rgb(255 255 255 / .07)',
-      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
-      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
-      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
-      btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
-    },
-    colors: {
-      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
-      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
-      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
-      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
-      okweak: '#14301F', okink: '#86D9A2', infoweak: '#13283A', infoink: '#96C7EE',
-      warnweak: '#33220F', warnink: '#F5A962', errweak: '#3A1A17', errink: '#F58C7F',
-      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466'
-    }
-  } } };
-</script>
 <style>
   :root {
     --ease-out: cubic-bezier(.2, .8, .2, 1); --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 400ms;
@@ -194,6 +216,22 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
   #app.flag-live::before { display: none; }
   #app.is-home .page-flag { display: none; }
   @media (min-width: 768px) { .page-flag { left: 50%; width: min(100%, 620px); transform: translateX(-50%); } }
+${placePage ? `  /* ---- Loading: photo-shaped placeholders (plain CSS, so they show before anything else has loaded) ---- */
+  .ph { background-image: linear-gradient(90deg, rgb(255 255 255 / .03) 25%, rgb(255 255 255 / .1) 37%, rgb(255 255 255 / .03) 63%); background-size: 400% 100%; animation: ph-sweep 1.6s ease 8; }
+  @keyframes ph-sweep { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+  .sk { display: block; border-radius: 9999px; background-color: #1B2820; }
+  .sk-hero { position: relative; left: 50%; width: 100vw; margin-left: -50vw; margin-top: -1.5rem; box-sizing: border-box; padding: 0 1.25rem .5rem; display: flex; flex-direction: column; justify-content: flex-end; gap: .9rem; background-color: #16211A; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+  .sk-hero .sk { background-color: #26382D; }
+  .sk-hero-home { height: min(54svh, 620px); min-height: 380px; align-items: center; padding-bottom: 5rem; }
+  .sk-hero-place { height: clamp(450px, 70svh, 700px); }
+  .sk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1.5rem -.625rem 0; }
+  .sk-grid > span { aspect-ratio: 2 / 3; border-radius: 20px; background-color: #1B2820; }
+  .sk-grid > .sk-wide { grid-column: span 2; aspect-ratio: 16 / 9; }
+  @media (min-width: 768px) { .sk-grid { grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.5rem 0 0; } .sk-grid > span { aspect-ratio: 3 / 2; } }
+  #boot { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #0C140F; --stars: linear-gradient(transparent, transparent); }
+  #boot > div { position: relative; box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 1.5rem 1.25rem; }
+  #boot > .sk-below-flag { padding-top: 47vw; }
+  @media (min-width: 768px) { #boot > .sk-below-flag { padding-top: 230px; } }` : ''}
   /* Same photo top as the app's Home (index.html) */
   .hero { position: relative; left: 50%; width: 100vw; margin-left: -50vw; display: flex; align-items: flex-end; overflow: hidden; isolation: isolate; }
   .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; animation: hero-drift 18s var(--ease-out) both; }
@@ -231,6 +269,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body class="font-sans"${bodyAttrs}>
+${placePage ? BOOT + TAILWIND : ''}
 <div id="app" class="flag-bg big-text${placePage ? ' has-hero' : ''}">
   <canvas class="page-flag" data-flag aria-hidden="true"></canvas>
   <a href="/" class="mini-logo press" aria-label="Local America home">
@@ -259,6 +298,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
   </main>
   ${placePage ? bottomNav() : ''}
 </div>
+${placePage ? '<script>window.laBootDone();</script>' : ''}
 
 <div id="toast" class="hidden fixed ${placePage ? 'bottom-24' : 'bottom-8'} inset-x-0 z-[60] flex justify-center pointer-events-none">
   <div class="bg-primary text-white text-base rounded-full px-5 py-2.5 shadow-float"></div>
@@ -295,7 +335,7 @@ function exploreBox(picks) {
     <section>
       <div class="grid grid-cols-2 gap-3">
         ${picks.map((x) => `<a href="/places/${esc(x.slug)}" class="lift press flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
-          <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset">
+          <div class="relative aspect-[4/5] w-full overflow-hidden bg-inset ph">
             <img loading="lazy" src="${esc(S.sizedUrl(x.photo, 640))}" alt="${esc(x.name)} field photo" class="img-zoom absolute inset-0 h-full w-full object-cover">
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
             <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white">${esc(x.name)}</h3>
@@ -343,7 +383,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
   const photoGrid = photos.length > 1 ? `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${photos.map((k, i) => i === 0 ? '' : `<a href="${esc(S.photoUrl(k))}" target="_blank" rel="noopener" aria-label="Open photo ${i + 1} full size" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${wide(i) ? 'col-span-2' : ''}"><div class="${wide(i) ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(S.sizedUrl(k, wide(i) ? 1080 : 640))}" data-full="${esc(S.photoUrl(k))}" alt="${alt(i)}" class="img-zoom h-full w-full object-cover"></div></a>`).join('')}
+        ${photos.map((k, i) => i === 0 ? '' : `<a href="${esc(S.photoUrl(k))}" target="_blank" rel="noopener" aria-label="Open photo ${i + 1} full size" class="lift press block overflow-hidden rounded-tile bg-inset ph shadow-card ${wide(i) ? 'col-span-2' : ''}"><div class="${wide(i) ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(S.sizedUrl(k, wide(i) ? 1080 : 640))}" data-full="${esc(S.photoUrl(k))}" alt="${alt(i)}" class="img-zoom h-full w-full object-cover"></div></a>`).join('')}
       </div>
     </section>` : '';
 
@@ -383,7 +423,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
 
   return `
   <article class="space-y-8">
-    <header class="hero place-hero${photos.length ? '' : ' no-photo'}" data-testid="place-hero">
+    <header class="hero place-hero${photos.length ? ' ph' : ' no-photo'}" data-testid="place-hero">
       ${photos.length ? `<img src="${esc(S.sizedUrl(photos[0], 1600))}" data-full="${esc(S.photoUrl(photos[0]))}" alt="${alt(0)}" class="hero-img" fetchpriority="high">` : ''}
       <canvas class="hero-flag" data-flag aria-hidden="true"></canvas>
       <div class="hero-shade" aria-hidden="true"></div>
