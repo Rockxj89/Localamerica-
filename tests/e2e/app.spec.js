@@ -341,3 +341,41 @@ test('?buy= on a free place does nothing', async ({ page, context, baseURL }) =>
   expect(page.url()).not.toContain('buy=');
   noErrors(state);
 });
+
+// Dec 21, 2026: place pages open with a full-width photo, and the bottom menu must never cover an Unlock button
+for (const where of ['app', 'place page']) {
+  test(`the bottom menu never covers an Unlock button (${where})`, async ({ page, context, baseURL }) => {
+    const state = await guard(context, baseURL);
+    await page.goto(where === 'app' ? `/#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}`);
+    await expect(page.getByTestId('place-hero').locator('h1', { hasText: paid.name })).toBeVisible();
+    const nav = page.locator('.bottom-nav');
+    await expect(nav.getByRole('link', { name: 'Home' })).toHaveCount(1);
+    await expect(page.getByText('Rough roads likely')).toHaveCount(paid.category === 'Hiking Trails' ? 0 : 1);
+    // Put each Unlock button right where the menu sits: the menu has to get out of the way
+    for (const b of await page.locator('[data-act="unlock"]').all()) {
+      await b.evaluate((el) => { document.body.style.paddingTop = '100vh'; document.body.style.paddingBottom = '100vh'; window.scrollTo(0, window.scrollY + el.getBoundingClientRect().bottom - window.innerHeight + 20); });
+      await expect(nav).toHaveClass(/nav-away/);
+    }
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(nav).not.toHaveClass(/nav-away/);
+    noErrors(state);
+  });
+}
+
+for (const where of ['app', 'place page']) {
+  test(`a second tap on the top Unlock button never opens the photo (${where})`, async ({ page, context, baseURL }) => {
+    const state = await guard(context, baseURL);
+    await page.goto(where === 'app' ? `/#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}`);
+    const btn = page.getByTestId('top-unlock').getByRole('button');
+    await btn.click();
+    // What a second tap would land on while the button is switched off (the offline test copy may have no Tailwind, so set its rule here)
+    const hit = await page.evaluate(() => { const st = document.createElement('style'); st.textContent = 'button:disabled{pointer-events:none}'; document.head.prepend(st);
+      const r = document.querySelector('[data-testid="top-unlock"] button').getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!el && !!el.closest('.hero-open'); });
+    expect(hit, 'the second tap would open the photo').toBe(false);
+    await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
+    expect(state.calls.filter((c) => c.action === 'start').length).toBe(1);
+    expect(context.pages().length, 'a photo tab opened').toBe(1);
+    noErrors(state);
+  });
+}
