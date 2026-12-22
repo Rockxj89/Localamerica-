@@ -28,6 +28,9 @@ const LOGO = '/Notes_261110_202947_da0.jpg';
 
 // Icons (same drawings as the app)
 const ICON_PATHS = {
+  house: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   signal: '<path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
@@ -58,6 +61,7 @@ const roadInfo = (p) => ROAD[ROAD_BY_CATEGORY[p.category] || 'rough'];
 
 const btnBase = 'press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none';
 const btnPrimaryLg = `${btnBase} h-12 gap-2 px-6 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
+const btnPrimaryHero = `${btnBase.replace('text-base', 'text-lg')} h-14 gap-2 px-8 w-full sm:w-auto bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
 const btnSecondary = `${btnBase} h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]`;
 
 const coordText = (p) => `${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}`;
@@ -70,8 +74,22 @@ function shortText(text, len) {
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), len - 20)).trim() + '…';
 }
 
+// Bottom menu on place pages: the same one the app shows on phones
+function bottomNav() {
+  const link = (href, ic, label) => `<a href="${href}" class="press flex-1 flex flex-col items-center gap-0.5 rounded-full px-2 py-1.5 text-xs font-semibold text-secondary">${icon(ic)}${label}</a>`;
+  return `<nav class="bottom-nav md:hidden fixed left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#121D16]/80 p-1.5 shadow-float backdrop-blur-xl backdrop-saturate-150 w-[23rem] max-w-[calc(100%-16px)]" aria-label="Main menu"
+       style="bottom: max(0.5rem, calc(env(safe-area-inset-bottom, 0px) - 13px));">
+    <div class="flex items-center gap-1">
+      ${link('/', 'house', 'Home')}
+      ${link('/trails.html', 'map', 'Map')}
+      ${link('/#/videos', 'video', 'Videos')}
+      ${link('/#/about', 'book', 'About')}
+    </div>
+  </nav>`;
+}
+
 // ---------- the page frame (head, flag background, logo, footer) ----------
-function frame({ title, description, canonical, image, jsonLd, body, bodyAttrs = '', robots = 'index, follow', signup }) {
+function frame({ title, description, canonical, image, jsonLd, body, bodyAttrs = '', robots = 'index, follow', signup, placePage = false }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -176,6 +194,27 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
   #app.flag-live::before { display: none; }
   #app.is-home .page-flag { display: none; }
   @media (min-width: 768px) { .page-flag { left: 50%; width: min(100%, 620px); transform: translateX(-50%); } }
+  /* Same photo top as the app's Home (index.html) */
+  .hero { position: relative; left: 50%; width: 100vw; margin-left: -50vw; display: flex; align-items: flex-end; overflow: hidden; isolation: isolate; }
+  .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; animation: hero-drift 18s var(--ease-out) both; }
+  @keyframes hero-drift { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+  .hero .hero-flag { z-index: -1; }
+  .hero-shade { position: absolute; inset: 0; z-index: -1; }
+  @media (min-width: 768px) { .hero .hero-flag { aspect-ratio: auto; height: 75%; } }
+  /* ---- Place page top: full-width photo with the waving flag faded over it (Dec 21, 2026) ---- */
+  #app.has-hero::before, #app.has-hero .page-flag { display: none; }
+  .hero.place-hero { height: auto; min-height: clamp(450px, 70svh, 700px); padding-top: 11rem; }
+  .place-hero .hero-flag { opacity: .6; }
+  .hero.place-hero.no-photo { min-height: 0; padding-top: 12rem; }
+  .place-hero .hero-shade { background: linear-gradient(to bottom, rgba(12,20,15,.4) 0%, rgba(12,20,15,.05) 30%, rgba(12,20,15,.3) 50%, rgba(12,20,15,.86) 76%, #0C140F 100%); }
+  .hero-open { position: absolute; inset: 0; z-index: 0; }
+  .hero-text { position: relative; z-index: 1; width: 100%; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8), 0 2px 18px rgba(0,0,0,.6); }
+  .hero-text a, .hero-text button, .hero-text .select-text { pointer-events: auto; }
+  .hero-text button { text-shadow: none; }
+  /* The bottom menu slides away while an Unlock button is behind it (bottom-nav.js), so it never covers one */
+  .bottom-nav { transition: translate var(--dur-base) var(--ease-out), opacity var(--dur-base); }
+  .bottom-nav.nav-away { translate: 0 160%; opacity: 0; pointer-events: none; }
+  #app.has-hero #view { padding-top: 0; }
   h1, h2, h3 { text-wrap: balance; } p { text-wrap: pretty; }
   @media (min-width: 768px) {
     :root { --flag-clear: 230px; }
@@ -184,12 +223,13 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     .lift:hover, .press:active { transform: none; }
+    .hero-img { animation: none; transform: none; }
   }
 </style>
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body class="font-sans"${bodyAttrs}>
-<div id="app" class="flag-bg big-text">
+<div id="app" class="flag-bg big-text${placePage ? ' has-hero' : ''}">
   <canvas class="page-flag" data-flag aria-hidden="true"></canvas>
   <a href="/" class="mini-logo press" aria-label="Local America home">
     <svg viewBox="100 100 800 800" aria-hidden="true">
@@ -202,7 +242,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
     </svg>
   </a>
 
-  <main id="view" class="relative z-10 mx-auto max-w-3xl px-5 pb-16">
+  <main id="view" class="relative z-10 mx-auto max-w-3xl px-5 ${placePage ? 'pb-36 md:pb-16' : 'pb-16'}">
   ${body}
   ${signup === undefined ? '' : S.signupForm(signup)}
   <footer class="mt-10 space-y-3 border-t border-white/10 pt-6 t-sm text-secondary">
@@ -215,9 +255,10 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
     </div>
   </footer>
   </main>
+  ${placePage ? bottomNav() : ''}
 </div>
 
-<div id="toast" class="hidden fixed bottom-8 inset-x-0 z-[60] flex justify-center pointer-events-none">
+<div id="toast" class="hidden fixed ${placePage ? 'bottom-24' : 'bottom-8'} inset-x-0 z-[60] flex justify-center pointer-events-none">
   <div class="bg-primary text-white text-base rounded-full px-5 py-2.5 shadow-float"></div>
 </div>
 
@@ -228,6 +269,7 @@ var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 988 700"><g fill="
 document.getElementById('app').style.setProperty('--stars','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');})();
 </script>
 <script src="/place-page.js" defer></script>
+${placePage ? '<script src="/bottom-nav.js" defer></script>' : ''}
 <script src="/signup.js" defer></script>
 </body>
 </html>`;
@@ -293,10 +335,13 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
   const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paid'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
   const roadLabel = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${road.tone}">${icon(road.icon, 'ico-sm')}<span>${road.label}</span></span>`;
 
-  const photoGrid = photos.length ? `
+  // The first photo is the full-width top of the page; the rest follow here
+  const alt = (i) => esc(near ? S.photoLabel(p, near.town) : p.name + ' field photo') + (photos.length > 1 ? ' (' + (i + 1) + ')' : '');
+  const wide = (i) => i === 1 && photos.length % 2 === 0;
+  const photoGrid = photos.length > 1 ? `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${photos.map((k, i) => `<a href="${esc(S.photoUrl(k))}" target="_blank" rel="noopener" aria-label="Open photo ${i + 1} full size" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${i === 0 ? 'col-span-2' : ''}"><div class="${i === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} src="${esc(S.sizedUrl(k, i === 0 ? 1080 : 640))}" data-full="${esc(S.photoUrl(k))}" alt="${esc(near ? S.photoLabel(p, near.town) : p.name + ' field photo')}${photos.length > 1 ? ' (' + (i + 1) + ')' : ''}" class="img-zoom h-full w-full object-cover"></div></a>`).join('')}
+        ${photos.map((k, i) => i === 0 ? '' : `<a href="${esc(S.photoUrl(k))}" target="_blank" rel="noopener" aria-label="Open photo ${i + 1} full size" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${wide(i) ? 'col-span-2' : ''}"><div class="${wide(i) ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(S.sizedUrl(k, wide(i) ? 1080 : 640))}" data-full="${esc(S.photoUrl(k))}" alt="${alt(i)}" class="img-zoom h-full w-full object-cover"></div></a>`).join('')}
       </div>
     </section>` : '';
 
@@ -321,7 +366,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
-      <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span> ${road.detail}</p>
+      <p class="mt-2 t-sm text-secondary">${road.detail}</p>
       <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
       ${sample ? `<p class="mt-2 t-sm text-secondary">Here’s what you get: <a href="/places/${esc(sample.slug)}" class="font-medium text-primary underline underline-offset-2 hover:no-underline">${esc(sample.name)}</a> is a free place, and its coordinates are shown openly: <span class="font-mono text-primary">${coordText(sample)}</span></p>` : ''}
@@ -336,22 +381,26 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
 
   return `
   <article class="space-y-8">
-    <div class="space-y-4">
-      <nav class="flex flex-wrap items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
-        <a href="/" class="hover:text-primary">Home</a><span aria-hidden="true">/</span>
-        <a href="${esc(S.catUrl(p.category))}" class="hover:text-primary">${esc(label)}</a><span aria-hidden="true">/</span>
-        <span class="truncate" aria-current="page">${esc(p.name)}</span>
-      </nav>
-      <header class="space-y-4">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">${access}${roadLabel}</div>
-        <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(p.name)}</h1>
+    <header class="hero place-hero${photos.length ? '' : ' no-photo'}" data-testid="place-hero">
+      ${photos.length ? `<img src="${esc(S.sizedUrl(photos[0], 1600))}" data-full="${esc(S.photoUrl(photos[0]))}" alt="${alt(0)}" class="hero-img" fetchpriority="high">` : ''}
+      <canvas class="hero-flag" data-flag aria-hidden="true"></canvas>
+      <div class="hero-shade" aria-hidden="true"></div>
+      ${photos.length ? `<a href="${esc(S.photoUrl(photos[0]))}" target="_blank" rel="noopener" aria-label="Open photo 1 full size" class="hero-open"></a>` : ''}
+      <div class="hero-text mx-auto max-w-3xl space-y-3 px-5 pb-2">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">${access}${roadLabel}</div>
+        <h1 class="font-display text-[clamp(2.4rem,1.8rem+3.2vw,4rem)] font-bold leading-[1] tracking-[-0.03em] text-[#F7F2E7]">${esc(p.name)}</h1>
         ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>` : `
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="top-unlock">
-          <span class="inline-flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
-          <button type="button" data-act="unlock" class="${btnPrimaryLg}">Unlock for ${PRICE}</button>
+        <div class="space-y-3" data-testid="top-unlock">
+          <span class="flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
+          <button type="button" data-act="unlock" class="${btnPrimaryHero}">Unlock for ${PRICE}</button>
         </div>`}
-      </header>
-    </div>
+      </div>
+    </header>
+    <nav class="flex flex-wrap items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
+      <a href="/" class="hover:text-primary">Home</a><span aria-hidden="true">/</span>
+      <a href="${esc(S.catUrl(p.category))}" class="hover:text-primary">${esc(label)}</a><span aria-hidden="true">/</span>
+      <span class="truncate" aria-current="page">${esc(p.name)}</span>
+    </nav>
     ${photoGrid}
     ${videoBox}
     ${quickFacts(p, facts)}
@@ -457,6 +506,7 @@ module.exports = async (req, res) => {
     title, description, canonical, image, jsonLd,
     body: placeBody(p, photos, sample, near, explore, facts),
     signup: (facts && facts.near_town) || (near && near.town) || '',
+    placePage: true,
     bodyAttrs: ` data-place-id="${Number(p.id)}"`
   });
   send(res, 200, html, 'public, max-age=0, s-maxage=300, stale-while-revalidate=60');

@@ -41,6 +41,7 @@
 <!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
 <script src="clarity.js"></script>
 <script src="flag.js" defer></script>
+<script src="bottom-nav.js" defer></script>
 <script src="signup.js"></script>
 <script>
   // Same palette as the Glide guide
@@ -148,7 +149,7 @@
   a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid #4ADE80; outline-offset: 2px; }
   .navlink[aria-current="page"] { background: rgb(74 222 128 / .16); color: #A7F0C0; }
   /* Pages whose title would land on the flag start just below it */
-  #view[data-page="list"], #view[data-page="p"], #view[data-page="safety"], #view[data-page="privacy"], #view[data-page="videos"] { padding-top: calc(var(--flag-clear) - 1.5rem); }
+  #view[data-page="list"], #app:not(.has-hero) #view[data-page="p"], #view[data-page="safety"], #view[data-page="privacy"], #view[data-page="videos"] { padding-top: calc(var(--flag-clear) - 1.5rem); }
   /* Small logo on the flag (every page except Home and About, which show the big one). Tapping it goes Home. */
   .mini-logo { position: absolute; z-index: 20; top: .75rem; left: 50%; transform: translateX(-50%); width: 150px; height: 150px; border-radius: 9999px; background: radial-gradient(circle, rgba(12,20,15,.82) 52%, rgba(12,20,15,0) 71%); }
   .mini-logo[hidden] { display: none; }
@@ -175,6 +176,19 @@
   .hero-cue { animation: cue 2.4s ease-in-out infinite; }
   @keyframes cue { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(6px); opacity: 1; } }
   @media (min-width: 768px) { .hero { height: min(72svh, 720px); } .hero .hero-flag { aspect-ratio: auto; height: 75%; } }
+  /* ---- Place page top: full-width photo with the waving flag faded over it (Dec 21, 2026) ---- */
+  #app.has-hero::before, #app.has-hero .page-flag { display: none; }
+  .hero.place-hero { height: auto; min-height: clamp(450px, 70svh, 700px); padding-top: 11rem; }
+  .place-hero .hero-flag { opacity: .6; }
+  .hero.place-hero.no-photo { min-height: 0; padding-top: 12rem; }
+  .place-hero .hero-shade { background: linear-gradient(to bottom, rgba(12,20,15,.4) 0%, rgba(12,20,15,.05) 30%, rgba(12,20,15,.3) 50%, rgba(12,20,15,.86) 76%, #0C140F 100%); }
+  .hero-open { position: absolute; inset: 0; z-index: 0; }
+  .hero-text { position: relative; z-index: 1; width: 100%; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8), 0 2px 18px rgba(0,0,0,.6); }
+  .hero-text a, .hero-text button, .hero-text .select-text { pointer-events: auto; }
+  .hero-text button { text-shadow: none; }
+  /* The bottom menu slides away while an Unlock button is behind it (bottom-nav.js), so it never covers one */
+  .bottom-nav { transition: translate var(--dur-base) var(--ease-out), opacity var(--dur-base); }
+  .bottom-nav.nav-away { translate: 0 160%; opacity: 0; pointer-events: none; }
   /* Photo tiles: a faint inner edge so photos sit crisply on the dark page */
   .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); pointer-events: none; }
   /* Waving flag (flag.js draws it); the still flag above is only the fallback */
@@ -278,7 +292,7 @@
   </footer>
 
   <!-- Phone nav: floating green pill at the bottom -->
-  <nav class="md:hidden fixed left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#121D16]/80 p-1.5 shadow-float backdrop-blur-xl backdrop-saturate-150 w-[23rem] max-w-[calc(100%-16px)]"
+  <nav class="bottom-nav md:hidden fixed left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#121D16]/80 p-1.5 shadow-float backdrop-blur-xl backdrop-saturate-150 w-[23rem] max-w-[calc(100%-16px)]"
        style="bottom: max(0.5rem, calc(env(safe-area-inset-bottom, 0px) - 13px));">
     <div class="flex items-center gap-1">
       <a data-nav="home"  href="#/"      class="navlink press flex-1 flex flex-col items-center gap-0.5 rounded-full px-2 py-1.5 text-xs font-semibold text-secondary"><span data-icon="house" class="contents"></span>Home</a>
@@ -959,6 +973,7 @@ const btnBase = 'press cursor-pointer inline-flex items-center justify-center wh
 const btnPrimary = `${btnBase} h-11 gap-2 px-5 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
 const btnPrimarySm = `${btnBase} h-11 gap-2 px-4 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
 const btnPrimaryLg = `${btnBase} h-12 gap-2 px-6 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
+const btnPrimaryHero = `${btnBase.replace('text-base', 'text-lg')} h-14 gap-2 px-8 w-full sm:w-auto bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
 const btnBlue = `${btnBase} h-11 gap-2 px-5 bg-actionblue text-white shadow-btn hover:bg-actionbluehover`;
 const btnSecondary = `${btnBase} h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]`;
 const btnTertiary = `${btnBase} h-11 gap-2 px-5 bg-white/[.08] text-primary ring-1 ring-inset ring-white/15 hover:bg-white/[.14]`;
@@ -1499,24 +1514,29 @@ function viewPlace(id) {
 
   return `
   <article class="mx-auto max-w-3xl space-y-8">
-    <div class="space-y-4">
-      <nav class="flex items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
-        ${l.category
-          ? `<a ${catLink(l.category)} class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} ${esc(catLabel(l.category))}</a>`
-          : `<a href="#/places" class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} Places</a>`}
-        <span aria-hidden="true">/</span>
-        <span class="truncate text-secondary">${esc(l.name)}</span>
-      </nav>
-      <header class="space-y-4">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">${accessBadge(l)}${roadBadge(l)}</div>
-        <div class="flex items-start justify-between gap-3"><h1 class="min-w-0 font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(l.name)}</h1><div class="shrink-0 pt-1">${saveBtn(l, false)}</div></div>
+    <header class="hero place-hero${keys.length ? '' : ' no-photo'}" data-testid="place-hero">
+      ${keys.length ? `<img src="${esc(sizedUrl(keys[0], 1600))}" data-full="${esc(photoUrl(keys[0]))}" alt="${esc(l.name)} field photo" class="hero-img" fetchpriority="high">` : ''}
+      <canvas class="hero-flag" data-flag aria-hidden="true"></canvas>
+      <div class="hero-shade" aria-hidden="true"></div>
+      ${keys.length ? `<button type="button" data-act="pv-open" data-id="${l.id}" data-i="0" aria-label="Enlarge photo 1" class="hero-open cursor-pointer"></button>` : ''}
+      <div class="hero-text mx-auto max-w-3xl space-y-3 px-5 pb-2">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">${accessBadge(l)}${roadBadge(l)}</div>
+        <div class="flex items-end justify-between gap-3"><h1 class="min-w-0 font-display text-[clamp(2.4rem,1.8rem+3.2vw,4rem)] font-bold leading-[1] tracking-[-0.03em] text-[#F7F2E7]">${esc(l.name)}</h1><div class="shrink-0">${saveBtn(l, false)}</div></div>
         ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coords}</span></span></div>` : `
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="top-unlock">
-          <span class="inline-flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
-          <button type="button" data-act="unlock" data-id="${l.id}" class="${btnPrimaryLg}" ${state.busy ? 'disabled' : ''}>${busyHere ? 'Opening…' : `Unlock for ${CFG.UNLOCK_PRICE}`}</button>
+        <div class="space-y-3" data-testid="top-unlock">
+          <span class="flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
+          <button type="button" data-act="unlock" data-id="${l.id}" class="${btnPrimaryHero}" ${state.busy ? 'disabled' : ''}>${busyHere ? 'Opening…' : `Unlock for ${CFG.UNLOCK_PRICE}`}</button>
         </div>`}
-      </header>
-    </div>
+      </div>
+    </header>
+
+    <nav class="flex items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
+      ${l.category
+        ? `<a ${catLink(l.category)} class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} ${esc(catLabel(l.category))}</a>`
+        : `<a href="#/places" class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} Places</a>`}
+      <span aria-hidden="true">/</span>
+      <span class="truncate text-secondary">${esc(l.name)}</span>
+    </nav>
 
     ${Number(l.source_id) === 121 ? `
     <div class="flex items-start gap-3 rounded-card bg-warnweak p-4 text-warnink ring-1 ring-inset ring-warnink/20" role="alert">
@@ -1533,10 +1553,10 @@ function viewPlace(id) {
       <p>Payment confirmed. GPS for ${esc(l.name)} is unlocked. The coordinates are shown above.</p>
     </div>` : ''}
 
-    ${keys.length ? `
+    ${keys.length > 1 ? `
     <section>
       <div class="grid grid-cols-2 gap-3">
-        ${keys.map((k, i) => `<button type="button" data-act="pv-open" data-id="${l.id}" data-i="${i}" aria-label="Enlarge photo ${i + 1}" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${i === 0 ? 'col-span-2' : ''}"><div class="${i === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(sizedUrl(k, i === 0 ? 1080 : 640))}" data-full="${esc(photoUrl(k))}" alt="${esc(l.name)} field photo" class="img-zoom h-full w-full object-cover"></div></button>`).join('')}
+        ${keys.map((k, i) => i === 0 ? '' : `<button type="button" data-act="pv-open" data-id="${l.id}" data-i="${i}" aria-label="Enlarge photo ${i + 1}" class="lift press block overflow-hidden rounded-tile bg-inset shadow-card ${i === 1 && keys.length % 2 === 0 ? 'col-span-2' : ''}"><div class="${i === 1 && keys.length % 2 === 0 ? 'aspect-[16/10]' : 'aspect-[4/3]'} w-full"><img loading="lazy" src="${esc(sizedUrl(k, i === 1 && keys.length % 2 === 0 ? 1080 : 640))}" data-full="${esc(photoUrl(k))}" alt="${esc(l.name)} field photo" class="img-zoom h-full w-full object-cover"></div></button>`).join('')}
       </div>
     </section>` : ''}
 
@@ -1560,7 +1580,6 @@ function viewPlace(id) {
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
-      <p class="mt-2 t-sm text-secondary"><span class="font-medium text-primary">${road.label}.</span></p>
       <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${CFG.UNLOCK_PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
       ${inAppBrowser && !inAppAndroid ? `
@@ -2016,7 +2035,7 @@ function render() {
     const pg = (location.hash.slice(1) || '/').split('/')[1];
     view.dataset.page = (pg === 'c' || pg === 'places' || pg === 'towns') ? 'list' : (pg || 'home');
     syncMiniLogo(view.dataset.page);
-    document.getElementById('app').classList.remove('is-home');
+    document.getElementById('app').classList.remove('is-home', 'has-hero');
     view.innerHTML = `
     <div class="space-y-6" aria-busy="true">
       <p class="sr-only" role="status">Loading field records…</p>
@@ -2053,6 +2072,7 @@ function render() {
   view.dataset.page = (a === 'c' || a === 'places' || a === 'towns') ? 'list' : (a || 'home');
   view.innerHTML = html;
   document.getElementById('app').classList.toggle('is-home', view.dataset.page === 'home');
+  document.getElementById('app').classList.toggle('has-hero', !!view.querySelector('.place-hero'));
   if (window.LAFlag) window.LAFlag.scan();
   syncMiniLogo(view.dataset.page);
   syncFooter(a);

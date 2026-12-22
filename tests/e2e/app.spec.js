@@ -341,3 +341,23 @@ test('?buy= on a free place does nothing', async ({ page, context, baseURL }) =>
   expect(page.url()).not.toContain('buy=');
   noErrors(state);
 });
+
+// Dec 21, 2026: place pages open with a full-width photo, and the bottom menu must never cover an Unlock button
+for (const where of ['app', 'place page']) {
+  test(`the bottom menu never covers an Unlock button (${where})`, async ({ page, context, baseURL }) => {
+    const state = await guard(context, baseURL);
+    await page.goto(where === 'app' ? `/#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}`);
+    await expect(page.getByTestId('place-hero').locator('h1', { hasText: paid.name })).toBeVisible();
+    const nav = page.locator('.bottom-nav');
+    await expect(nav.getByRole('link', { name: 'Home' })).toHaveCount(1);
+    await expect(page.getByText('Rough roads likely')).toHaveCount(paid.category === 'Hiking Trails' ? 0 : 1);
+    // Put each Unlock button right where the menu sits: the menu has to get out of the way
+    for (const b of await page.locator('[data-act="unlock"]').all()) {
+      await b.evaluate((el) => { document.body.style.paddingTop = '100vh'; document.body.style.paddingBottom = '100vh'; window.scrollTo(0, window.scrollY + el.getBoundingClientRect().bottom - window.innerHeight + 20); });
+      await expect(nav).toHaveClass(/nav-away/);
+    }
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(nav).not.toHaveClass(/nav-away/);
+    noErrors(state);
+  });
+}
