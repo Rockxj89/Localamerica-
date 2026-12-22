@@ -367,13 +367,11 @@ for (const where of ['app', 'place page']) {
     const state = await guard(context, baseURL);
     await page.goto(where === 'app' ? `/#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}`);
     const btn = page.getByTestId('top-unlock').getByRole('button');
-    await btn.scrollIntoViewIfNeeded();
-    const box = await btn.boundingBox();
-    const x = box.x + box.width / 2, y = box.y + box.height / 2;
-    await page.mouse.click(x, y);
-    // What a second tap would land on while the button is switched off (the offline test copy has no Tailwind, so set its rule here)
-    const hit = await page.evaluate(([px, py]) => { const st = document.createElement('style'); st.textContent = 'button:disabled{pointer-events:none}'; document.head.prepend(st);
-      const el = document.elementFromPoint(px, py); return !!el && !!el.closest('.hero-open'); }, [x, y]);
+    await btn.click();
+    // What a second tap would land on while the button is switched off (the offline test copy may have no Tailwind, so set its rule here)
+    const hit = await page.evaluate(() => { const st = document.createElement('style'); st.textContent = 'button:disabled{pointer-events:none}'; document.head.prepend(st);
+      const r = document.querySelector('[data-testid="top-unlock"] button').getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!el && !!el.closest('.hero-open'); });
     expect(hit, 'the second tap would open the photo').toBe(false);
     await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
     expect(state.calls.filter((c) => c.action === 'start').length).toBe(1);
