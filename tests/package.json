@@ -3,7 +3,7 @@
   "private": true,
   "description": "Automatic checks for Local America (see README.md). Not part of the website.",
   "scripts": {
-    "unit": "cd .. && node --test \"tests/unit/*.test.js\" && deno test --allow-env tests/unit/checkout.test.ts",
+    "unit": "cd .. && node --test \"tests/unit/*.test.js\" && deno test --allow-env tests/unit/checkout.test.ts && deno test --allow-env tests/unit/road-miles.test.ts",
     "browser": "playwright test",
     "live": "cd .. && node --test \"tests/live/*.test.js\""
   },

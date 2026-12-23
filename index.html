@@ -389,17 +389,19 @@ const CFG = {
   CHECKOUT_URL: 'https://ycdlxdijrlfsxvxksyrq.supabase.co/functions/v1/checkout',
   ROAD_URL: 'https://ycdlxdijrlfsxvxksyrq.supabase.co/functions/v1/road-miles',
   ROUTER_URL: 'https://route.localamerica.us/route',
-  ROAD_CANDIDATE_MILES: 80,
   UNLOCK_PRICE: '$4.99',
   PHOTO_BUCKET: 'poi-photos',
   // The original Local America logo, stored in this repo (no longer loaded from the Glide app).
   LOGO_URL: 'Notes_261110_202947_da0.jpg',
   CONTACT_EMAIL: 'Localamerica25@gmail.com',
   FACEBOOK_URL: 'https://www.facebook.com/share/1QRkXzhmJo/',
-  NEAR_MILES: 75,
   PAGE_SIZE: 24,
-  // Near me inside a place type shows only the closest 5 (no "show more")
-  NEAR_PAGE_SIZE: 5
+  // Near me inside a place type shows only the closest 5 (no "show more"), however far away they are
+  NEAR_PAGE_SIZE: 5,
+  // Road miles looked up at a time (the road-miles function never does more than 15)
+  ROAD_LOOKUPS: 15,
+  // What counts as nearby for the Traffic page's "nothing close by" count. Visitors don't see it.
+  NEAR_MILES: 75
 };
 
 // ================= ICONS (same set as the Glide guide) =================
@@ -552,7 +554,13 @@ const ROAD_BY_CATEGORY = {
   'Buildings and stores': 'easy', 'Open Stores': 'easy', 'Popular locations': 'easy',
   'Legends/lore': 'easy', 'Hiking Trails': 'walk', 'Non-vehicle trails': 'walk'
 };
-const roadInfo = (l) => ROAD[ROAD_BY_CATEGORY[l.category] || 'rough'];
+// What a place's own notes say about getting there (poi_place_facts.road): 'easy' = any car, 'stock' = a stock 4WD.
+// Empty = not looked at yet, or the notes sound harder. Same rules in api/place.js.
+const roadFact = (l) => (state.facts && state.facts[l.id] && state.facts[l.id].road) || '';
+const roadInfo = (l) => (roadFact(l) === 'easy' ? ROAD.easy : ROAD[ROAD_BY_CATEGORY[l.category] || 'rough']);
+// Paid places a stock 4WD can make say so in the unlock box, in the owner's words (Dec 22, 2026)
+const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
+const saysStock = (l) => !isFree(l) && roadFact(l) === 'stock';
 
 // Friendly place-type names and short links (same as the Glide guide: /camp, /swimming, ...)
 const CATEGORY_LABELS = {
@@ -599,7 +607,7 @@ function media(src, alt, iconName, aspect = 'aspect-[16/10]') {
 const state = {
   ready: false, error: null,
   locs: [], photos: {}, cats: [],
-  distances: null, locStatus: 'idle',
+  distances: {}, locStatus: 'idle', // distances: road miles found so far from where the phone is (null = no answer)
   catNear: false, shown: CFG.PAGE_SIZE, installEvent: null,
   busy: null, handoff: null
 };
@@ -910,7 +918,7 @@ async function loadData() {
     sb.from('poi_public_locations').select('*').order('name').range(0, 999),
     sb.from('poi_public_photos').select('*').order('id').range(0, 4999),
     // Quick facts (cell, night sky, nearest town): optional extra, the app works without them
-    sb.from('poi_place_facts').select('location_id,cell,sky,near_town').range(0, 999).then((r) => r, () => ({ data: [] }))
+    sb.from('poi_place_facts').select('location_id,cell,sky,near_town,road').range(0, 999).then((r) => r, () => ({ data: [] }))
   ]);
   if (l.error) throw new Error('Could not load places: ' + l.error.message);
   if (p.error) throw new Error('Could not load photos: ' + p.error.message);
@@ -932,27 +940,6 @@ async function loadData() {
   state.ready = true;
 }
 
-// Road miles from the route server for a list of { id, lat, lng } places: one driving route each, 10 at a time
-async function roadMiles(from, targets) {
-  const out = {};
-  for (let i = 0; i < targets.length; i += 10) {
-    const batch = targets.slice(i, i + 10);
-    const results = await Promise.all(batch.map(async (t) => {
-      try {
-        const res = await fetch(CFG.ROUTER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ locations: [{ lat: from.lat, lon: from.lng }, { lat: t.lat, lon: t.lng }],
-            costing: 'auto', units: 'miles' }) });
-        if (!res.ok) return null;
-        const j = await res.json();
-        const len = j && j.trip && j.trip.summary && j.trip.summary.length;
-        return typeof len === 'number' ? { id: t.id, miles: len } : null;
-      } catch (e) { return null; }
-    }));
-    results.forEach((r) => { if (r) out[r.id] = r.miles; });
-  }
-  return out;
-}
-
 // Straight-line miles between two GPS points (haversine), exact to a few feet
 function milesBetween(lat1, lng1, lat2, lng2) {
   const rad = Math.PI / 180;
@@ -969,48 +956,161 @@ function getPos(high = true) {
   });
 }
 
-async function findMe() {
-  state.locStatus = 'loading'; render();
-  const where = location.hash.startsWith('#/c/') ? 'category' : 'other_page';
-  const category = where === 'category' ? (catBySlug(decodeURIComponent(location.hash.split('/')[2] || '')) || {}).name : null;
-  logEvent('near_me_click', null, { from: where, ...(category ? { category } : {}) });
+// ================= MILES (Near me and the Distance buttons) =================
+// Road miles come from our own route server. Looking up every place took 5 to 12 seconds, so only a few are looked up
+// at a time: for Near me, the 15 places of that type closest in a straight line, and the closest 5 of those by road show.
+Object.assign(state, { here: null, near: {}, nearBusy: null }); // near: { place type: ids of the closest 5 }
+
+// Where the phone is. Asked again once the last answer is 5 minutes old, so Near me keeps up with a moving truck.
+// Kept only in this open page; it goes out only to work out miles.
+async function locate() {
+  const last = state.here;
+  if (last && Date.now() - last.at < 5 * 60 * 1000) return last;
   let c;
   try {
     // If precise GPS is slow or unavailable, try once more with the phone's quicker, rougher fix
-    c = await getPos().catch((e) => { if (e && e.code === 1) throw e; return getPos(false); });
+    c = await getPos().catch((e) => { if (last || (e && e.code === 1)) throw e; return getPos(false); });
   } catch (e) {
+    if (last) { last.at = Date.now() - 4 * 60 * 1000; return last; } // no new fix: use the old one for another minute
     const code = e && e.code;
     if (code === 1) logEvent('near_me_permission_denied', null, { inAppBrowser });
     else logEvent('near_me_location_unavailable', null, { reason: code === 3 ? 'timeout' : code === 2 ? 'position_unavailable' : 'unsupported', inAppBrowser });
     state.locStatus = code === 1 ? 'denied' : 'error';
     state.locReason = code === 3 ? 'timeout' : code === 2 ? 'position_unavailable' : null;
-    return render();
+    return null;
   }
-  logEvent('near_me_location_ready');
+  if (last && milesBetween(last.lat, last.lng, c.latitude, c.longitude) < 1) { last.at = Date.now(); return last; }
+  if (!last) logEvent('near_me_location_ready');
+  state.here = { lat: c.latitude, lng: c.longitude, at: Date.now() };
+  state.distances = {}; state.near = {};
+  return state.here;
+}
+
+// Gives up after 7 seconds (older phones without AbortSignal.timeout just keep waiting)
+function postJson(url, body) {
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    ...(window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(7000) } : {}) })
+    .then((r) => { if (!r.ok) throw new Error('miles ' + r.status); return r.json(); });
+}
+
+// Road miles from here to these places, { place id: miles }. A place with no answer is left out.
+// Free places and unlocked paid places are measured from here (the phone has their GPS). Locked paid places are
+// measured on the server, from their hidden point, and come back as whole miles.
+async function roadMiles(here, places, closest = CFG.ROAD_LOOKUPS) {
+  const miles = {};
+  const open = places.filter((l) => hasCoords(l))
+    .map((l) => ({ id: l.id, lat: Number(l.latitude), lng: Number(l.longitude), away: milesBetween(here.lat, here.lng, Number(l.latitude), Number(l.longitude)) }))
+    .sort((a, b) => a.away - b.away).slice(0, closest);
+  const locked = places.filter((l) => !hasCoords(l)).map((l) => l.id);
+  const lookups = open.map((t) => postJson(CFG.ROUTER_URL, { locations: [{ lat: here.lat, lon: here.lng }, { lat: t.lat, lon: t.lng }], costing: 'auto', units: 'miles' })
+    .then((j) => { const len = j && j.trip && j.trip.summary && j.trip.summary.length; if (typeof len === 'number') miles[t.id] = len; }));
+  if (locked.length) {
+    lookups.push(postJson(CFG.ROAD_URL, { lat: here.lat, lng: here.lng, ids: locked, closest })
+      .then((j) => { locked.forEach((id) => { const m = j && j.miles && j.miles[id]; if (typeof m === 'number') miles[id] = m; }); }));
+  }
+  await Promise.all(lookups.map((p) => p.catch(() => { /* no road miles for this one */ })));
+  return miles;
+}
+
+// Stand-in miles for when the route server has no answer (outside Missouri, or it's down): straight-line miles from the
+// database x 1.4, the town pages' rule for winding roads. Paid places are measured to their hidden point here too.
+function guessMiles(here) {
+  if (!here.guess) {
+    here.guess = Promise.race([
+      Promise.resolve(sb.rpc('poi_distances', { user_lat: here.lat, user_lng: here.lng })),
+      new Promise((done) => setTimeout(done, 7000, {}))
+    ]).then((r) => Object.fromEntries((r.data || []).filter((x) => x.miles != null).map((x) => [x.id, Math.max(1, Math.round(x.miles * 1.4))])))
+      .catch(() => ({}))
+      .then((g) => { if (!Object.keys(g).length) here.guess = null; return g; });
+  }
+  return here.guess;
+}
+
+// For the Traffic page: how many places this person has nearby (0 = they wanted something we don't have close by)
+let countedNearby = false;
+async function logNearby(here, category) {
+  if (countedNearby) return; // once per visit
+  countedNearby = true;
+  const guess = await guessMiles(here);
+  const miles = Object.keys(guess).length ? guess : state.distances;
+  const nearby = state.locs.filter((l) => (!category || l.category === category) && miles[l.id] != null && miles[l.id] <= CFG.NEAR_MILES);
+  logEvent('near_me_results', null, { resultCount: nearby.length, ...(category ? { category } : {}) });
+}
+
+// Near me inside a place type: the closest 5, nearest first
+async function nearMe(cat) {
+  const first = !state.here;
+  state.locStatus = 'loading'; state.nearBusy = cat.name; render();
+  if (first) logEvent('near_me_click', null, { from: 'category', category: cat.name });
+  const here = await locate();
+  if (here && state.near[cat.name]) state.locStatus = 'ready'; // already found from here
+  else if (here) {
+    guessMiles(here); // started now, so it's ready if it's needed
+    const places = state.locs.filter((l) => l.category === cat.name);
+    const want = Math.min(CFG.NEAR_PAGE_SIZE, places.length);
+    const miles = await roadMiles(here, places);
+    if (Object.keys(miles).length < Math.min(CFG.ROAD_LOOKUPS, places.length)) {
+      // Some had no answer: stand-in miles for those, so a closer place isn't skipped
+      const guess = await guessMiles(here);
+      places.filter((l) => guess[l.id] != null).sort((a, b) => guess[a.id] - guess[b.id]).slice(0, CFG.ROAD_LOOKUPS)
+        .forEach((l) => { miles[l.id] ??= guess[l.id]; });
+    }
+    const ids = places.map((l) => l.id).filter((id) => miles[id] != null).sort((a, b) => miles[a] - miles[b]).slice(0, want);
+    ids.forEach((id) => { state.distances[id] = miles[id]; });
+    if (ids.length) {
+      state.near[cat.name] = ids; state.locStatus = 'ready';
+      logNearby(here, cat.name);
+    } else { state.locStatus = 'error'; state.locReason = null; }
+  }
+  if (state.nearBusy === cat.name) state.nearBusy = null;
+  if (state.catNear) render(); // unless they've gone to another screen
+}
+
+// The Distance button on a card: that card's miles first, then the other cards on the screen fill in by themselves
+async function cardMiles(id) {
+  const l = state.locs.find((x) => x.id === id);
+  if (!l) return;
+  const first = !state.here;
+  const cat = location.hash.startsWith('#/c/') ? catBySlug(decodeURIComponent(location.hash.split('/')[2] || '')) : null;
+  Object.keys(state.distances).forEach((k) => { if (state.distances[k] == null) delete state.distances[k]; }); // try the ones with no answer again
+  state.cardAsk = id; state.locStatus = 'loading'; paintMiles([id]);
+  if (first) logEvent('near_me_click', null, cat ? { from: 'category', category: cat.name } : { from: 'other_page' });
+  const here = await locate();
+  if (!here) return render();
+  await fillMiles(here, [l]);
+  state.locStatus = 'ready'; paintMiles([id]);
+  if (state.distances[id] != null) logNearby(here, cat && cat.name);
+  fillCards();
+}
+async function fillMiles(here, places) {
+  guessMiles(here);
+  const road = await roadMiles(here, places);
+  const guess = places.every((l) => road[l.id] != null) ? {} : await guessMiles(here);
+  if (state.here !== here) return; // the phone moved on meanwhile
+  places.forEach((l) => { state.distances[l.id] = road[l.id] ?? guess[l.id] ?? null; });
+  paintMiles(places.map((l) => l.id));
+}
+let filling = false, fillTimer = 0;
+async function fillCards() {
+  if (filling) return;
+  filling = true;
   try {
-    // Road miles from our own route server. Free places and unlocked paid places are measured here from
-    // their GPS (the phone has it). Locked paid places are measured on the server, from their hidden point.
-    const cands = state.locs.filter((l) => hasCoords(l) &&
-      milesBetween(c.latitude, c.longitude, Number(l.latitude), Number(l.longitude)) <= CFG.ROAD_CANDIDATE_MILES)
-      .map((l) => ({ id: l.id, lat: Number(l.latitude), lng: Number(l.longitude) }));
-    const [mine, locked] = await Promise.all([
-      roadMiles({ lat: c.latitude, lng: c.longitude }, cands),
-      fetch(CFG.ROAD_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lat: c.latitude, lng: c.longitude }) })
-        .then((r) => { if (!r.ok) throw new Error('road'); return r.json(); }),
-    ]);
-    state.distances = {};
-    Object.entries(mine).forEach(([id, m]) => { state.distances[id] = m; });
-    Object.entries(locked.miles || {}).forEach(([id, m]) => { if (state.distances[id] == null) state.distances[id] = m; });
-    state.locStatus = 'ready';
-    // How many places this person actually sees nearby (0 = they wanted something we don't have close by)
-    const pool = state.locs.filter((l) => (!category || l.category === category) && state.distances[l.id] != null &&
-      (where === 'category' ? state.distances[l.id] <= CFG.NEAR_MILES : true));
-    logEvent('near_me_results', null, { resultCount: pool.length, ...(category ? { category } : {}) });
-  } catch (e) {
-    state.locStatus = 'error';
-  }
-  render();
+    while (state.here) {
+      const shown = new Set([...document.querySelectorAll('[data-dist]')].map((el) => el.dataset.dist));
+      const next = state.locs.filter((l) => shown.has(String(l.id)) && !(l.id in state.distances)).slice(0, CFG.ROAD_LOOKUPS);
+      if (!next.length) break;
+      await fillMiles(state.here, next);
+    }
+  } finally { filling = false; }
+}
+// After the screen changes, wait a moment so typing or tapping through screens doesn't look up cards nobody sees
+function fillSoon() { clearTimeout(fillTimer); if (state.here) fillTimer = setTimeout(fillCards, 400); }
+// Redraws only the miles line and button of these cards, so the photos don't blink
+function paintMiles(ids) {
+  ids.forEach((id) => {
+    const l = state.locs.find((x) => x.id === id);
+    if (l) document.querySelectorAll(`[data-dist="${id}"]`).forEach((el) => { el.innerHTML = milesHtml(l); });
+  });
 }
 
 // Extra view state: which card asked for distance, install card, payment confirmation
@@ -1050,16 +1150,14 @@ function excerpt(text, len = 116) {
 
 // The Distance button on every card: road miles
 function distanceUi(l) {
-  const id = l.id, asked = String(state.cardAsk) === String(id);
-  const d = state.distances ? state.distances[id] : null;
-  if (!state.distances) {
-    if (state.locStatus === 'loading') return { label: asked ? 'Finding location…' : 'Distance', hint: '', busy: asked };
+  const id = l.id, asked = String(state.cardAsk) === String(id), d = state.distances[id];
+  if (d == null) {
+    if (asked && state.locStatus === 'loading') return { label: 'Finding location…', hint: '', busy: true };
     if (asked && state.locStatus === 'denied') return { label: 'Distance', hint: 'Allow location in your browser, then tap Distance again.' };
     if (asked && state.locStatus === 'error') return { label: 'Distance', hint: 'We couldn’t get your location. Tap Distance to try again.' };
-    return { label: 'Distance', hint: '' };
+    return { label: id in state.distances ? 'Unavailable' : 'Distance', hint: '' };
   }
-  if (d == null) return { label: 'Unavailable', hint: '' };
-  // Once distances are known: the mileage line only, and paid places get a Buy now button to their page
+  // Once the miles are known: the mileage line only, and paid places get a Buy now button to their page
   const n = Number(d);
   const miles = `${n < 10 ? n.toFixed(1) : Math.round(n)} miles`;
   if (isFree(l)) return { label: '', hint: miles, miles };
@@ -1118,9 +1216,16 @@ function quickFacts(l) {
     </section>`;
 }
 
+// The bottom of a card: the miles line, and the Distance or Buy now button
+function milesHtml(l) {
+  const du = distanceUi(l);
+  return `
+        ${du.hint ? `<p class="${du.miles ? 'px-1 pb-1 t-sm font-semibold text-secondary' : 'px-1 pb-1 t-xs text-secondary'}" ${du.miles ? 'data-miles' : 'role="status"'}>${esc(du.hint)}</p>` : ''}
+        ${du.label ? `<button type="button" data-act="${du.act || 'dist'}" data-id="${l.id}" aria-label="${du.act === 'buy' ? 'Buy now: ' + esc(l.name) : 'Show distance to ' + esc(l.name)}" class="${btnTile} w-full" ${du.busy ? 'disabled' : ''}>${du.act === 'buy' ? '' : icon('nav', 'ico-sm')}${esc(du.label)}</button>` : ''}`;
+}
+
 function cardHtml(l) {
   const ph = state.photos[l.id]?.[0];
-  const du = distanceUi(l);
   const src = ph ? sizedUrl(ph.object_key, 640) : '';
   const full = ph ? photoUrl(ph.object_key) : '';
   const near = state.facts?.[l.id]?.near_town;
@@ -1140,9 +1245,7 @@ function cardHtml(l) {
     <div class="flex min-w-0 flex-1 flex-col gap-1 p-2 md:p-3">
       ${hasCoords(l) ? `<span data-clarity-mask="true" class="inline-flex flex-wrap items-center gap-x-1 px-1 text-xs text-secondary tabular-nums">${icon('pin', 'ico-xs')}<span>GPS:</span><span class="select-text" title="Long-press the coordinates to copy them">${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}</span></span>` : ''}
       <div class="hidden md:block"><p class="clamp3 t-sm text-secondary">${esc(excerpt(l.description))}</p></div>
-      <div class="mt-auto min-w-0">
-        ${du.hint ? `<p class="${du.miles ? 'px-1 pb-1 t-sm font-semibold text-secondary' : 'px-1 pb-1 t-xs text-secondary'}" ${du.miles ? 'data-miles' : 'role="status"'}>${esc(du.hint)}</p>` : ''}
-        ${du.label ? `<button type="button" data-act="${du.act || 'dist'}" data-id="${l.id}" aria-label="${du.act === 'buy' ? 'Buy now: ' + esc(l.name) : 'Show distance to ' + esc(l.name)}" class="${btnTile} w-full" ${du.busy ? 'disabled' : ''}>${du.act === 'buy' ? '' : icon('nav', 'ico-sm')}${esc(du.label)}</button>` : ''}
+      <div class="mt-auto min-w-0" data-dist="${l.id}">${milesHtml(l)}
       </div>
     </div>
   </article>`;
@@ -1197,13 +1300,13 @@ function logoSvg(matrix, size = 'max-w-[38rem]') {
 }
 
 // Towns with their own page at /near/<slug> (same list as TOWNS in api/_site.js), A to Z
-const TOWN_NAMES = ['Ava', 'Cabool', 'Eminence', 'Forsyth', 'Gainesville', 'Hartville', 'Houston', 'Lebanon',
-  'Licking', 'Mansfield', 'Mountain Grove', 'Mountain View', 'West Plains', 'Willow Springs', 'Winona'];
+const TOWN_NAMES = ['Ava', 'Cabool', 'Eminence', 'Fordland', 'Forsyth', 'Gainesville', 'Hartville', 'Houston', 'Lebanon',
+  'Licking', 'Mansfield', 'Mountain Grove', 'Mountain View', 'Springfield', 'West Plains', 'Willow Springs', 'Winona'];
 const townSlug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 // Town tile photos from Wikimedia Commons (free licenses; credits shown under the list).
 // Served through Vercel's resizer, so visitors never load anything from Wikimedia directly.
-// Licking has no free photo yet, so it keeps the plain tile.
+// Licking and Fordland have no free photo yet, so they keep the plain tile.
 const WM = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
 const LIC = {
   'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
@@ -1223,12 +1326,13 @@ const TOWN_PHOTOS = {
   'Mansfield':      { f: 'f/f1/LauraIngallsWilder-RockyRidgeFarm-MansfieldMO.JPG', page: 'LauraIngallsWilder-RockyRidgeFarm-MansfieldMO.JPG', by: 'TimothyMN', lic: 'CC BY-SA 3.0' },
   'Mountain Grove': { f: '4/48/Mountain-Grove-caboose-mo.jpg', page: 'Mountain-Grove-caboose-mo.jpg', by: 'Brian Stansberry', lic: 'CC BY 4.0' },
   'Mountain View':  { f: 'f/fa/Mountain-View-1st-St-mo.jpg', page: 'Mountain-View-1st-St-mo.jpg', by: 'Brian Stansberry', lic: 'CC BY 4.0' },
+  'Springfield':    { f: 'f/f0/Downtown_Springfield%2C_MO_and_Hammons_Field.jpg', page: 'Downtown_Springfield,_MO_and_Hammons_Field.jpg', by: 'Raschmidt87', lic: 'CC BY-SA 4.0' },
   'West Plains':    { f: '4/4b/Courthouse_Square_Historic_District_%28West_Plains%2C_Missouri%29_ee.jpg', page: 'Courthouse_Square_Historic_District_(West_Plains,_Missouri)_ee.jpg', by: 'Doncram', lic: 'CC BY-SA 4.0', pos: '50% 40%' },
   'Willow Springs': { f: '6/62/Willow-Springs-Main-St-mo.jpg', page: 'Willow-Springs-Main-St-mo.jpg', by: 'Brian Stansberry', lic: 'CC BY 4.0' },
   'Winona':         { f: 'b/bf/Winona-City-Hall-mo.jpeg', page: 'Winona-City-Hall-mo.jpeg', by: 'Brian Stansberry', lic: 'CC BY 4.0' }
 };
 // Wikimedia's own 960px copy is the source, so Vercel never has to fetch the multi-MB original
-const townPhotoSrc = (p) => sizedUrl(`${WM}${p.f}/960px-${p.f.split('/').pop()}`, 640);
+const townPhotoSrc = (p, w = 640) => sizedUrl(`${WM}${p.f}/960px-${p.f.split('/').pop()}`, w);
 
 // Big Towns tile at the top of Home (owner's own photo, served from the app; pin shows if it fails)
 function townsTile() {
@@ -1245,23 +1349,34 @@ function townsTile() {
       </a>`;
 }
 
-// List of towns, laid out like a place-type list; each opens its town page
-function viewTowns() {
-  const tiles = TOWN_NAMES.map((n) => { const p = TOWN_PHOTOS[n]; return `
-      <a href="/near/${townSlug(n)}" aria-label="Places near ${esc(n)}" class="lift press relative block aspect-[4/3] min-w-0 overflow-hidden rounded-tile bg-inset shadow-card md:aspect-[3/2]">
-        <div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon('pin')}</div>
-        ${p ? `<img loading="lazy" src="${esc(townPhotoSrc(p))}" alt="${esc(n)}, Missouri" data-hide-on-error class="absolute inset-0 h-full w-full object-cover"${p.pos ? ` style="object-position:${esc(p.pos)}"` : ''}>` : ''}
+// One town's photo tile; it opens the town page. wide = the full-width tile in the Home search results.
+function townTile(n, wide = false) {
+  const p = TOWN_PHOTOS[n];
+  return `
+      <a href="/near/${townSlug(n)}" aria-label="Places near ${esc(n)}" class="lift press relative block min-w-0 overflow-hidden rounded-tile bg-inset shadow-card ${!wide ? 'aspect-[4/3] md:aspect-[3/2]' : p ? 'aspect-[16/9] md:aspect-[3/1]' : 'aspect-[3/1] md:aspect-[6/1]'}">
+        ${wide && !p ? '' : `<div class="absolute inset-0 flex items-center justify-center text-tertiary">${icon('pin')}</div>`}
+        ${p ? `<img loading="lazy" src="${esc(townPhotoSrc(p, wide ? 1080 : 640))}" alt="${esc(n)}, Missouri" data-hide-on-error class="absolute inset-0 h-full w-full object-cover"${p.pos ? ` style="object-position:${esc(p.pos)}"` : ''}>` : ''}
         <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
         <div class="absolute inset-x-0 bottom-0 p-3.5 text-white md:p-4">
-          <h3 class="font-display text-xl font-semibold leading-tight tracking-[-0.01em]">${esc(n)}</h3>
+          ${wide ? `<p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[.14em] text-[#D9C397]">${icon('pin', 'ico-xs')}Places near</p>` : ''}
+          <h3 class="font-display font-semibold leading-tight tracking-[-0.01em] ${wide ? 'mt-1 text-[1.75rem]' : 'text-xl'}">${esc(n)}</h3>
         </div>
-      </a>`; }).join('');
+      </a>`;
+}
+// The photo credits those free licenses ask for, shown under the town tiles
+function townCredits(names) {
   const link = 'underline decoration-white/25 underline-offset-2 hover:decoration-current';
-  const credits = TOWN_NAMES.filter((n) => TOWN_PHOTOS[n]).map((n) => {
+  const credits = names.filter((n) => TOWN_PHOTOS[n]).map((n) => {
     const p = TOWN_PHOTOS[n];
     const lic = LIC[p.lic] ? `<a href="${LIC[p.lic]}" target="_blank" rel="noopener" class="${link}">${esc(p.lic)}</a>` : esc(p.lic);
     return `${esc(n)}: <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.page)}" target="_blank" rel="noopener" class="${link}">${esc(p.by)}</a>, ${lic}`;
   }).join('; ');
+  return credits ? `<p class="t-xs text-secondary">Town photos from Wikimedia Commons. ${credits}.</p>` : '';
+}
+
+// List of towns, laid out like a place-type list; each opens its town page
+function viewTowns() {
+  const tiles = TOWN_NAMES.map((n) => townTile(n)).join('');
   return `
   <div class="space-y-8">
     <header>
@@ -1270,7 +1385,7 @@ function viewTowns() {
     </header>
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">${tiles}
     </div>
-    <p class="t-xs text-secondary">Town photos from Wikimedia Commons. ${credits}.</p>
+    ${townCredits(TOWN_NAMES)}
   </div>`;
 }
 
@@ -1310,11 +1425,17 @@ const homeFind = {
     });
   }
 };
+// Towns that fit what was typed: "spring" and "springfield mo" both find Springfield
+function townMatches(q) {
+  const s = q.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  return s.length < 3 ? [] : TOWN_NAMES.filter((n) => { const t = n.toLowerCase(); return t.startsWith(s) || ` ${s} `.includes(` ${t} `); });
+}
 function homeResultsHtml() {
   if (!homeFind.active()) return '';
-  const r = homeFind.results();
-  if (!r.length) return `<p class="py-6 text-center t-sm text-secondary">No places match.</p>`;
-  return `<p class="mb-3 text-xs font-semibold uppercase tracking-[.14em] text-tertiary tabular-nums">${r.length} ${r.length === 1 ? 'place' : 'places'}</p>${cardGrid(r.slice(0, 40))}`;
+  const r = homeFind.results(), towns = townMatches(homeFind.q);
+  const townHtml = towns.length ? `<div class="mb-5 space-y-2" data-testid="town-results"><div class="grid gap-3 ${towns.length > 1 ? 'grid-cols-2' : ''}">${towns.map((n) => townTile(n, towns.length === 1)).join('')}</div>${townCredits(towns)}</div>` : '';
+  if (!r.length) return townHtml || `<p class="py-6 text-center t-sm text-secondary">No places match.</p>`;
+  return townHtml + `<p class="mb-3 text-xs font-semibold uppercase tracking-[.14em] text-tertiary tabular-nums">${r.length} ${r.length === 1 ? 'place' : 'places'}</p>${cardGrid(r.slice(0, 40))}`;
 }
 function homeSearch() {
   const chip = (c) => { const on = homeFind.chips.has(c.id); return `<button type="button" data-chip="${c.id}" aria-pressed="${on}" class="press py-1 text-[17px] font-semibold underline-offset-[6px] ${on ? 'text-[#8FD19E] underline decoration-2' : 'text-secondary'}">${c.label}</button>`; };
@@ -1330,7 +1451,7 @@ function homeSearch() {
 }
 function refreshHomeFind() {
   const box = document.getElementById('home-results'); if (!box) return;
-  box.innerHTML = homeResultsHtml();
+  box.innerHTML = homeResultsHtml(); fillSoon();
   const g = document.getElementById('home-groups'); if (g) g.hidden = homeFind.active();
   document.querySelectorAll('[data-chip]').forEach((b) => {
     const on = homeFind.chips.has(b.dataset.chip);
@@ -1464,17 +1585,12 @@ function viewList(cat) {
   const label = cat ? catLabel(cat.name) : '';
   let items = cat ? state.locs.filter((l) => l.category === cat.name) : state.locs.slice();
   const nearOn = !!cat && state.catNear;
-  const ready = state.locStatus === 'ready' && !!state.distances;
-  if (nearOn && ready) {
-    // Near me inside a place type: only the closest 5 within the radius, no "show more"
-    items = items.filter((l) => (state.distances[l.id] ?? Infinity) <= CFG.NEAR_MILES)
-                 .sort((a, b) => state.distances[a.id] - state.distances[b.id])
-                 .slice(0, CFG.NEAR_PAGE_SIZE);
-  }
+  const loading = nearOn && state.nearBusy === cat.name;
+  const ready = nearOn && !loading && !!state.near[cat.name];
+  // Near me inside a place type: only the closest 5, nearest first, no "show more"
+  if (ready) items = state.near[cat.name].map((id) => items.find((l) => l.id === id)).filter(Boolean);
   const shown = items.slice(0, state.shown);
-  const scope = [nearOn ? `Within ${CFG.NEAR_MILES}-mile radius` : '', label].filter(Boolean).join(' · ');
   const spots = cat ? nearNoun(cat.name) : '';
-  const loading = state.locStatus === 'loading';
 
   let body;
   if (nearOn && !ready) {
@@ -1500,8 +1616,8 @@ function viewList(cat) {
     <header class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
       <div class="min-w-0 flex-1">
         ${eyebrow('Local America')}
-        <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(scope || 'Choose your next starting point.')}</h1>
-        ${scope ? '' : `<p class="mt-3 max-w-2xl t-sm text-secondary">Use this base camp to browse places by name, type, or field note.</p>`}
+        <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(label || 'Choose your next starting point.')}</h1>
+        ${label ? '' : `<p class="mt-3 max-w-2xl t-sm text-secondary">Use this base camp to browse places by name, type, or field note.</p>`}
       </div>
     </header>
 
@@ -1510,7 +1626,7 @@ function viewList(cat) {
     ${cat ? `
     <section aria-label="${esc(label)} distance filter" class="!mt-5">
       <button type="button" data-act="${nearOn ? 'cat-near-off' : 'cat-near-on'}" class="${nearOn ? btnSecondary : btnBlue} w-full md:w-auto" ${loading ? 'disabled' : ''}>${icon('pin', 'ico-sm')}${nearOn ? `Show all ${esc(spots)}` : `Near me <span class="truncate text-sm font-medium opacity-80">closest ${CFG.NEAR_PAGE_SIZE} ${esc(spots)}</span>`}</button>
-      ${nearOn && ready ? `<p class="mt-3 t-xs text-secondary" aria-live="polite">Showing the closest ${CFG.NEAR_PAGE_SIZE} ${esc(spots)} within a ${CFG.NEAR_MILES}-mile road radius. Local America doesn’t store your location.</p>` : ''}
+      ${ready ? `<p class="mt-3 t-xs text-secondary" aria-live="polite">Showing the closest ${CFG.NEAR_PAGE_SIZE} ${esc(spots)}. Local America doesn’t store your location.</p>` : ''}
       ${!nearOn && (state.locStatus === 'denied' || state.locStatus === 'error') ? inAppTip('mt-3 t-sm text-secondary') : ''}
     </section>` : ''}
 
@@ -1632,6 +1748,7 @@ function viewPlace(id) {
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
+      ${saysStock(l) ? `<p class="mt-2 t-sm text-secondary" data-testid="road-line">${STOCK_LINE}</p>` : ''}
       <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${CFG.UNLOCK_PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
       ${inAppBrowser && !inAppAndroid ? `
@@ -1648,7 +1765,7 @@ function viewPlace(id) {
       <details class="mt-4 t-sm text-secondary">
         <summary class="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">More</summary>
         <div class="mt-3 space-y-2">
-          <p>${road.detail}</p>
+          ${saysStock(l) ? '' : `<p>${road.detail}</p>`}
   <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
   ${sample ? `<p class="mt-2 t-sm text-secondary">Here’s what you get: <a href="#/p/${sample.id}" class="font-medium text-primary underline underline-offset-2 hover:no-underline">${esc(sample.name)}</a> is a free place, and its coordinates are shown openly: <span class="font-mono text-primary">${Number(sample.latitude).toFixed(5)}, ${Number(sample.longitude).toFixed(5)}</span></p>` : ''}
   <p class="t-xs text-secondary">Your purchase is saved in the browser you pay in. If you opened this app from Facebook, open it in your regular browser first so your unlock is there next time. Payments are processed by Stripe.</p>
@@ -2119,6 +2236,7 @@ function render() {
   else html = viewHome();
   view.dataset.page = (a === 'c' || a === 'places' || a === 'towns') ? 'list' : (a || 'home');
   view.innerHTML = html;
+  fillSoon();
   document.getElementById('app').classList.toggle('is-home', view.dataset.page === 'home');
   document.getElementById('app').classList.toggle('has-hero', !!view.querySelector('.place-hero'));
   if (window.LAFlag) window.LAFlag.scan();
@@ -2258,7 +2376,12 @@ document.addEventListener('click', async (e) => {
   if (act === 'reload') return location.reload();
   if (act === 'unlock') return startUnlock(Number(el.dataset.id));
   if (act === 'unlock-here') return startUnlock(Number(el.dataset.id), { here: true, noClickLog: true });
-  if (act === 'cat-near-on') { state.catNear = true; state.shown = CFG.PAGE_SIZE; return state.distances ? render() : findMe(); }
+  if (act === 'cat-near-on') {
+    const cat = catBySlug(decodeURIComponent(location.hash.split('/')[2] || ''));
+    if (!cat) return;
+    state.catNear = true; state.shown = CFG.PAGE_SIZE;
+    return nearMe(cat);
+  }
   if (act === 'cat-near-off') { state.catNear = false; state.shown = CFG.PAGE_SIZE; return render(); }
   if (act === 'more-videos') return moreVideos(el);
   if (act === 'vv-open') return vvOpen(el.dataset.f, el.dataset.solo === '1');
@@ -2268,11 +2391,7 @@ document.addEventListener('click', async (e) => {
   if (act === 'more') { state.shown += CFG.PAGE_SIZE; return render(); }
   if (act === 'buy') { location.hash = `#/p/${el.dataset.id}`; return; }
   if (act === 'save') { e.preventDefault(); const on = saved.toggle(el.dataset.id); toast(on ? 'Saved. Find it on Home.' : 'Removed from saved'); return render(); }
-  if (act === 'dist') {
-    // First tap: find the phone and show road miles on every card
-    if (!state.distances) { state.cardAsk = Number(el.dataset.id); return findMe(); }
-    return;
-  }
+  if (act === 'dist') return cardMiles(Number(el.dataset.id));
   if (act === 'maps') {
     // The map address is built only on tap, so no GPS sits in the page for Clarity to read
     const l = state.locs.find((x) => String(x.id) === String(el.dataset.id));

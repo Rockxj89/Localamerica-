@@ -96,6 +96,26 @@ test('distances: every live place, and free places measured to their real spot',
   }
 });
 
+test('road miles for Near me: only live paid places, whole miles, 15 lookups at most', async () => {
+  const paidIds = places.filter((p) => !S.isFree(p)).map((p) => p.id);
+  const miles = await S.roadMilesFrom(S.AVA, { ids: paidIds, closest: 500 });
+  const ids = Object.keys(miles).map(Number);
+  assert.ok(ids.length <= 15, `one request looked up ${ids.length} places`);
+  assert.ok(ids.length >= 5, `only ${ids.length} places got road miles (is the route server down?)`);
+  assert.ok(ids.every((id) => paidIds.includes(id)), 'answered for a place that is not live and paid');
+  assert.ok(Object.values(miles).every((m) => Number.isInteger(m) && m >= 0), 'miles are not whole');
+  // Every other number there could be, 15 at a time so none can hide behind closer ones: no answer at all
+  const live = new Set(paidIds);
+  const others = Array.from({ length: Math.max(...places.map((p) => p.id)) + 50 }, (_, i) => i + 1).filter((id) => !live.has(id));
+  for (let i = 0; i < others.length; i += 15) {
+    const got = await S.roadMilesFrom(S.AVA, { ids: others.slice(i, i + 15) });
+    assert.equal(Object.keys(got).length, 0, 'answered for a place that is not a live paid place');
+  }
+  // Pages opened before Dec 23, 2026 don't say which places they want
+  const old = Object.keys(await S.roadMilesFrom(S.AVA)).map(Number);
+  assert.ok(old.every((id) => live.has(id)), 'an old page gets an answer for a place that is not live and paid');
+});
+
 test('checkout refuses what it should, and never opens a Stripe checkout here', async () => {
   const t = S.randomToken();
   let res = await checkout({ action: 'unlocked', token: t });

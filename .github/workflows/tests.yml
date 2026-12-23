@@ -44,6 +44,12 @@ jobs:
             grep -E 'FAILED|=> ' "$RUNNER_TEMP/deno.txt" | head -20 | sed 's/^/::error title=Checkout test::/'
             exit 1
           }
+      - name: Road miles function (pretend database and route server)
+        run: |
+          deno test --allow-env tests/unit/road-miles.test.ts 2>&1 | tee "$RUNNER_TEMP/deno2.txt" || {
+            grep -E 'FAILED|=> ' "$RUNNER_TEMP/deno2.txt" | head -20 | sed 's/^/::error title=Road miles test::/'
+            exit 1
+          }
       - name: Google pages (pretend database)
         run: >-
           node --test --test-reporter=spec --test-reporter-destination=stdout
