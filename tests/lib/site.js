@@ -6,9 +6,13 @@ const LIVE_URL = 'https://localamerica.us';
 
 // Ava's town center (public, it's in api/_site.js). Used as "where the phone is" for Near me.
 const AVA = { latitude: 36.952, longitude: -92.6605 };
-// Owner's rule: Near me inside a place type shows only the closest 5, within 75 straight-line miles.
+// Springfield's town center: the farthest-out town, about an hour from most places (also in api/_site.js)
+const SPRINGFIELD = { latitude: 37.209, longitude: -93.2923 };
+// Owner's rule: Near me inside a place type shows only the closest 5, however far away they are
+// (it stopped at 75 miles until Dec 22, 2026).
 const NEAR_COUNT = 5;
-const NEAR_MILES = 75;
+// Paid places a stock 4WD can make say so, in the owner's words (Dec 22, 2026)
+const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
 const PRICE = '$4.99';
 
 // Owner's rule (Nov 21 and Nov 23, 2026): no caves in the app, not as places and not in the wording
@@ -72,10 +76,20 @@ async function distancesFrom(spot) {
   return res.json();
 }
 
+// The road miles Near me gets for locked paid places (extra = { ids, closest }, like the app sends)
+async function roadMilesFrom(spot, extra = {}) {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/road-miles`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({ lat: spot.latitude, lng: spot.longitude, ...extra })
+  });
+  if (!res.ok) throw new Error(`Road miles answered ${res.status}`);
+  return (await res.json()).miles;
+}
+
 // A random browser token like the app makes (never used to buy anything)
 const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 module.exports = {
-  SUPABASE_URL, SUPABASE_KEY, CHECKOUT_URL, LIVE_URL, AVA, NEAR_COUNT, NEAR_MILES, PRICE, CAVE_WORD,
-  toSlug, isFree, strayCoordinates, hasAnyCoordinates, milesBetween, rest, publicPlaces, distancesFrom, randomToken
+  SUPABASE_URL, SUPABASE_KEY, CHECKOUT_URL, LIVE_URL, AVA, SPRINGFIELD, NEAR_COUNT, STOCK_LINE, PRICE, CAVE_WORD,
+  toSlug, isFree, strayCoordinates, hasAnyCoordinates, milesBetween, rest, publicPlaces, distancesFrom, roadMilesFrom, randomToken
 };

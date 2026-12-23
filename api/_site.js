@@ -71,7 +71,8 @@ async function rest(pathAndQuery) {
 }
 
 // Only the fields a page needs. Coordinates are kept for free places only.
-function toPlace(row) {
+// road = what the place's own notes say about getting there (poi_place_facts.road): 'easy', 'stock' or nothing.
+function toPlace(row, road) {
   const free = isFreeAccess(row.access);
   const lat = free && row.latitude != null ? Number(row.latitude) : null;
   const lng = free && row.longitude != null ? Number(row.longitude) : null;
@@ -82,6 +83,7 @@ function toPlace(row) {
     category: String(row.category || ''),
     description: String(row.description || ''),
     free,
+    road: ['easy', 'stock'].includes(road) ? road : '',
     latitude: Number.isFinite(lat) && Number.isFinite(lng) ? lat : null,
     longitude: Number.isFinite(lat) && Number.isFinite(lng) ? lng : null
   };
@@ -91,8 +93,13 @@ function toPlace(row) {
 let cache = null;
 async function loadPlaces() {
   if (cache && Date.now() - cache.at < 60 * 1000) return cache.places;
-  const rows = await rest('poi_public_locations?select=id,name,category,description,access,latitude,longitude&order=name&limit=1000');
-  const places = (rows || []).map(toPlace).filter((p) => p.slug);
+  const [rows, roads] = await Promise.all([
+    rest('poi_public_locations?select=id,name,category,description,access,latitude,longitude&order=name&limit=1000'),
+    // Optional: without it the pages just show the plain road words
+    rest('poi_place_facts?select=location_id,road&road=not.is.null&limit=1000').catch((e) => { console.error(e); return []; })
+  ]);
+  const roadOf = Object.fromEntries((roads || []).map((r) => [r.location_id, r.road]));
+  const places = (rows || []).map((r) => toPlace(r, roadOf[r.id])).filter((p) => p.slug);
   cache = { at: Date.now(), places };
   return places;
 }
@@ -116,7 +123,9 @@ const byTypeThenNumber = (a, b) => a.category.localeCompare(b.category) || (plac
 
 // ---------- towns (for /near/<town> pages and photo labels) ----------
 // Same town centers as the private Towns & Rivers page (towns.html).
-// Also listed in signup.js and in signup_new_spots() (supabase/sql/2026-12-18-new-spot-emails.sql): keep all three in step.
+// Also listed in index.html (TOWN_NAMES), signup.js and signup_new_spots() (supabase/sql/2026-12-22-springfield-fordland-road-line.sql):
+// keep them all in step.
+const NEAR_MILES = 35;   // how far out a town page looks, unless the town has its own reach (last number below)
 const TOWNS = [
   ['Willow Springs', 36.9923, -91.9696, 'More places close to town than anywhere else in the app: mud holes, campsites and trails just minutes out of Willow Springs.'],
   ['Cabool', 37.1237, -92.1013, 'Campsites, trails and mud holes a short drive from Cabool, all in the Mark Twain National Forest.'],
@@ -132,10 +141,12 @@ const TOWNS = [
   ['Lebanon', 37.6806, -92.6638, 'Dead end trails, ponds and campsites within reach of Lebanon, in the Mark Twain National Forest.'],
   ['Forsyth', 36.6851, -93.1199, 'Campsites, mud holes, ponds and trails a short drive from Forsyth.'],
   ['Licking', 37.4995, -91.8571, 'Campsites, ponds and trails within 35 miles of Licking, all on public land.'],
-  ['Houston', 37.3262, -91.9560, 'Campsites, trails and mud holes a short drive from Houston, Missouri.']
-].map(([name, lat, lng, intro]) => ({ name, slug: toSlug(name), lat, lng, intro }));
+  ['Houston', 37.3262, -91.9560, 'Campsites, trails and mud holes a short drive from Houston, Missouri.'],
+  // About an hour from the forest, so these two look farther out
+  ['Springfield', 37.2090, -93.2923, 'Wheeling, mud holes, campsites and swimming within 75 miles of Springfield, all on public land.', 75],
+  ['Fordland', 37.1570, -92.9402, 'Wheeling, mud holes, swimming and bluffs within 50 miles of Fordland, all on public land.', 50]
+].map(([name, lat, lng, intro, reach]) => ({ name, slug: toSlug(name), lat, lng, intro, reach: reach || NEAR_MILES }));
 
-const NEAR_MILES = 35;   // how far out a town page looks
 const PER_TYPE = 3;      // closest places of each type on a town page
 
 // SAFETY: distances are rounded to the nearest 5 miles (never below 5) before they leave the server,
@@ -143,7 +154,7 @@ const PER_TYPE = 3;      // closest places of each type on a town page
 const roundMiles = (m) => Math.max(5, Math.round(Number(m) / 5) * 5);
 
 // Roads in the Ozarks wind, so driving is longer than straight-line miles. Town pages show an estimate of
-// driving miles: straight-line miles x 1.4 (owner decision, Nov 17). The 35-mile limit above uses these miles too.
+// driving miles: straight-line miles x 1.4 (owner decision, Nov 17). How far a town page looks uses these miles too.
 const ROAD_FACTOR = 1.4;
 
 // Miles from every town to every place: straight-line miles from the app's existing public
@@ -215,12 +226,12 @@ const typeSlug = (c) => CATEGORY_SLUGS[c] || toSlug(catLabel(c));
 const TYPE_PAGE_MIN = 2; // a town + type page only exists when the town has at least this many places of that type in range
 
 // Town + type pages: for one town's miles ({ placeId: miles }), every place type with TYPE_PAGE_MIN or more places
-// within NEAR_MILES. Returns [{ slug, category, items: [{ place, raw }] }], each list closest first (raw miles, not rounded).
-function townTypes(places, miles) {
+// within the town's reach. Returns [{ slug, category, items: [{ place, raw }] }], each list closest first (raw miles, not rounded).
+function townTypes(places, miles, reach = NEAR_MILES) {
   const bySlug = {};
   places.forEach((p) => {
     const m = miles[p.id];
-    if (m == null || m > NEAR_MILES) return;
+    if (m == null || m > reach) return;
     const k = typeSlug(p.category);
     (bySlug[k] = bySlug[k] || { slug: k, category: p.category, items: [] }).items.push({ place: p, raw: m });
   });

@@ -16,11 +16,16 @@ const ROWS = [FREE, SAMPLE, PAID, PAID2];
 const FREE_ROWS = [FREE, SAMPLE];
 
 // Pretend database: answers the same calls the pages make to the live one
+let factsDown = false;
 global.fetch = async (url, init = {}) => {
   const u = String(url);
   const json = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
   if (u.includes('/rest/v1/poi_public_locations')) return json(ROWS);
   if (u.includes('/rest/v1/poi_public_photos')) return json([]);
+  if (u.includes('/rest/v1/poi_place_facts')) {
+    if (factsDown) return new Response('{}', { status: 500 });
+    return json(u.includes('road=not.is.null') ? [{ location_id: 3, road: 'stock' }, { location_id: 1, road: 'stock' }] : []);
+  }
   if (u.includes('/rest/v1/rpc/poi_distances')) {
     const at = JSON.parse(init.body || '{}');
     return json(ROWS.map((r) => ({ id: r.id, miles: Math.round(S.milesBetween({ latitude: at.user_lat, longitude: at.user_lng }, r)) })));
@@ -50,6 +55,34 @@ test('a paid place page shows no GPS, even if the database sent it', async () =>
   assert.deepEqual(S.strayCoordinates(r.body, FREE_ROWS), [], 'GPS that is not a free place is on the page');
   assert.ok(r.body.includes(`Unlock GPS for ${S.PRICE}`), 'the $4.99 unlock button is missing');
   assert.ok(r.body.includes('Secure checkout by Stripe'), 'the secure checkout line is missing');
+});
+
+test('the road line: the owner\'s words on paid places a stock 4WD can make, the old line on the rest', async () => {
+  const OLD = 'Road not verified.';
+  const stock = (await call('place', { s: 'campsite-8' })).body;
+  assert.ok(stock.includes(S.STOCK_LINE) && !stock.includes(OLD), 'a place marked stock has the wrong line');
+  assert.ok(stock.includes('Rough roads likely'), 'the road label changed too');
+  const other = (await call('place', { s: 'wheeling-2' })).body;
+  assert.ok(other.includes(OLD) && !other.includes(S.STOCK_LINE), 'a place that is not marked has the wrong line');
+  assert.ok(!(await call('place', { s: 'dead-end-1' })).body.includes(S.STOCK_LINE), 'a free place has the line');
+  // The app says exactly the same, and only through the same mark
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(html.split(S.STOCK_LINE).length, 2, 'the app has a different line');
+  assert.match(html, /const saysStock = \(l\) => !isFree\(l\) && roadFact\(l\) === 'stock';/);
+});
+
+test('a place page still works when the road notes don\'t load', async () => {
+  const file = path.join(ROOT, 'api', '_site.js'), placeFile = path.join(ROOT, 'api', 'place.js');
+  factsDown = true;
+  delete require.cache[file]; delete require.cache[placeFile]; // start fresh, without the remembered places
+  try {
+    const r = await call('place', { s: 'campsite-8' });
+    assert.equal(r.status, 200);
+    assert.ok(r.body.includes('Road not verified.') && r.body.includes(`Unlock GPS for ${S.PRICE}`));
+  } finally {
+    factsDown = false;
+    delete require.cache[file]; delete require.cache[placeFile];
+  }
 });
 
 test('a free place page shows its GPS', async () => {
@@ -93,6 +126,27 @@ test('town + type pages: only with 2 or more in range, closest first, no coordin
   assert.ok(!S.CAVE_WORD.test(html));
   const missing = await call('near', { t: town.slug, ty: 'no-such-type' });
   assert.equal(missing.status, 404);
+});
+
+test('Springfield and Fordland look farther out than the other towns, and every list of towns matches', async () => {
+  const site = require(path.join(ROOT, 'api', '_site.js'));
+  const reach = Object.fromEntries(site.TOWNS.map((t) => [t.name, t.reach]));
+  assert.equal(reach.Springfield, 75);
+  assert.equal(reach.Fordland, 50);
+  assert.ok(site.TOWNS.every((t) => reach[t.name] === 35 || ['Springfield', 'Fordland'].includes(t.name)), 'another town\'s reach changed');
+  const names = site.TOWNS.map((t) => t.name).sort();
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const list = (text) => [...text.matchAll(/'([A-Z][A-Za-z ]+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(list(/const TOWN_NAMES = \[([\s\S]*?)\];/.exec(read('index.html'))[1]), names, 'index.html');
+  assert.deepEqual(list(/var TOWNS = \[([\s\S]*?)\];/.exec(read('signup.js'))[1]), names, 'signup.js');
+  assert.deepEqual(list(/const TOWNS = \[([\s\S]*?)\n\];/.exec(read('towns.html'))[1]), names, 'towns.html');
+  // The newest file that sets up the sign-up is what the database runs
+  const dir = path.join(ROOT, 'supabase', 'sql');
+  const sql = fs.readdirSync(dir).sort().filter((f) => !f.endsWith('.undo.sql') && fs.readFileSync(path.join(dir, f), 'utf8').includes('function public.signup_new_spots')).pop();
+  assert.deepEqual(list(/p_town not in \(([\s\S]*?)\)/.exec(read('supabase/sql/' + sql))[1]), names, sql);
+  const places = ROWS.map((r) => ({ id: r.id, name: r.name, slug: S.toSlug(r.name), category: 'Wheeling', free: false }));
+  assert.equal(site.townTypes(places, { 1: 60, 2: 70 }).length, 0);
+  assert.equal(site.townTypes(places, { 1: 60, 2: 70 }, 75).length, 1);
 });
 
 test('real links for Google and AI tools: towns list, place-type links, app tiles', async () => {

@@ -161,23 +161,182 @@ test('after paying, the GPS shows, stays after a reload, and only in that browse
   await other.close();
 });
 
-test('Near me shows only the closest 5, nearest first', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ geolocation: S.AVA, permissions: ['geolocation'] });
+// Opens the app where a phone would be, with its location switched on
+async function appAt(browser, baseURL, spot, hash) {
+  const context = await browser.newContext({ geolocation: spot, permissions: ['geolocation'] });
   const state = await guard(context, baseURL);
   const page = await context.newPage();
-  await page.goto('/#/c/camp');
+  await page.goto('/' + hash);
+  return { context, state, page };
+}
+const placeCards = (page) => page.locator('article:has(a[data-go^="#/p/"])');
+const milesOf = async (loc) => (await loc.locator('[data-miles]').allTextContents()).map((l) => Number(/^([\d.]+) miles$/.exec(l)[1]));
+
+for (const [town, spot, list, name] of [
+  ['Ava', S.AVA, 'camp', 'campsites'],
+  // About an hour out, where Near me used to stop at 75 miles and come up short
+  ['Springfield', S.SPRINGFIELD, 'bluffs', 'rappelling bluffs'],
+  ['Springfield', S.SPRINGFIELD, 'dead-ends', 'dead-end trails'] // free places, measured from the phone
+]) {
+  test(`Near me shows only the closest 5, nearest first (${name} from ${town})`, async ({ browser, baseURL }) => {
+    const { context, state, page } = await appAt(browser, baseURL, spot, `#/c/${list}`);
+    const lookups = [];
+    page.on('request', (r) => { if (/road-miles$/.test(r.url()) && r.method() === 'POST') lookups.push(JSON.parse(r.postData())); });
+    let routes = 0;
+    page.on('request', (r) => { if (r.url() === 'https://route.localamerica.us/route' && r.method() === 'POST') routes++; });
+    await page.getByRole('button', { name: 'Near me' }).click();
+    await expect(page.getByText(`Showing the closest ${S.NEAR_COUNT} ${name}.`)).toBeVisible();
+    await expect(placeCards(page)).toHaveCount(S.NEAR_COUNT);
+    await expect(page.getByRole('button', { name: 'Show more places' })).toHaveCount(0);
+    const miles = await milesOf(placeCards(page));
+    expect(miles.length).toBe(S.NEAR_COUNT);
+    expect(miles, 'nearest first').toEqual([...miles].sort((a, b) => a - b));
+    // (Road miles come from the route server, so the test checks order and count, not the exact list.)
+    expect(lookups.length + routes, 'nothing was looked up').toBeGreaterThan(0);
+    expect(lookups.length, 'the server was asked more than once').toBeLessThanOrEqual(1);
+    expect(routes, 'too many lookups from the phone').toBeLessThanOrEqual(15);
+    for (const l of lookups) expect(l.closest).toBeLessThanOrEqual(15);
+    expect(await bodyText(page)).not.toMatch(/75-mile/);
+    noErrors(state);
+    await context.close();
+  });
+}
+
+test('Near me still shows the closest 5 when the route server has no answer', async ({ browser, baseURL }) => {
+  const { context, state, page } = await appAt(browser, baseURL, S.SPRINGFIELD, '#/c/swimming');
+  await context.route(/route\.localamerica\.us|\/functions\/v1\/road-miles/, (r) => r.abort());
   await page.getByRole('button', { name: 'Near me' }).click();
-  await expect(page.getByText(`Showing the closest ${S.NEAR_COUNT} campsites`)).toBeVisible();
-  const cards = page.locator('article:has(a[data-go^="#/p/"])');
-  await expect(cards).toHaveCount(S.NEAR_COUNT);
-  await expect(page.getByRole('button', { name: 'Show more places' })).toHaveCount(0);
-  const shownIds = await cards.evaluateAll((els) => els.map((e) => Number(e.querySelector('a[data-go^="#/p/"]').getAttribute('data-go').split('/').pop())));
-  const labels = await cards.evaluateAll((els) => els.map((e) => e.querySelector('[data-miles]').textContent));
-  const shownMiles = labels.map((l) => Number(/^([\d.]+) miles$/.exec(l)[1]));
-  expect(shownMiles, 'nearest first').toEqual([...shownMiles].sort((a, b) => a - b));
-  // (Road miles come from the route server, so the test checks order and count, not the exact list.)
+  await expect(placeCards(page).locator('[data-miles]')).toHaveCount(S.NEAR_COUNT);
+  const miles = await milesOf(placeCards(page));
+  expect(miles).toEqual([...miles].sort((a, b) => a - b));
   noErrors(state);
   await context.close();
+});
+
+test('Distance: the tapped card gets its miles, then the rest of the screen fills in', async ({ browser, baseURL }) => {
+  const { context, state, page } = await appAt(browser, baseURL, S.AVA, '#/c/swimming');
+  const cards = placeCards(page);
+  await expect(cards.nth(5)).toBeVisible();
+  const n = await cards.count();
+  await cards.nth(3).getByRole('button', { name: /^Show distance to/ }).click();
+  await expect(cards.nth(3).locator('[data-miles]')).toBeVisible();
+  await expect(cards.nth(3).getByRole('button', { name: /^Buy now/ })).toBeVisible();
+  await expect(cards.locator('[data-miles]')).toHaveCount(n);
+  // One visit counts as one Near me tap, like before
+  expect(state.traffic.filter((e) => e.event_type === 'near_me_click').length).toBe(1);
+  await expect.poll(() => state.traffic.filter((e) => e.event_type === 'near_me_results').length).toBe(1);
+  // Near me right after that uses the same location and still shows 5
+  await page.getByRole('button', { name: 'Near me' }).click();
+  await expect(cards).toHaveCount(S.NEAR_COUNT);
+  expect(state.traffic.filter((e) => e.event_type === 'near_me_click').length).toBe(1);
+  noErrors(state);
+  await context.close();
+});
+
+test('a place with no road miles still shows if it is one of the closest', async ({ browser, baseURL }) => {
+  const { context, state, page } = await appAt(browser, baseURL, S.AVA, '#/c/swimming');
+  const straight = Object.fromEntries((await S.distancesFrom(S.AVA)).map((r) => [r.id, Number(r.miles)]));
+  // The route server has no answer for the 3 closest places, and answers for the rest
+  await context.route(/\/functions\/v1\/road-miles/, async (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill({ status: 200, headers: CORS });
+    const ids = JSON.parse(r.request().postData()).ids.sort((a, b) => straight[a] - straight[b]);
+    return r.fulfill({ status: 200, headers: CORS, contentType: 'application/json',
+      body: JSON.stringify({ miles: Object.fromEntries(ids.slice(3, 15).map((id) => [id, Math.round(straight[id] * 1.6)])) }) });
+  });
+  await page.getByRole('button', { name: 'Near me' }).click();
+  await expect(placeCards(page).locator('[data-miles]')).toHaveCount(S.NEAR_COUNT);
+  const closest = Math.min(...places.filter((p) => p.category === 'Swimming holes').map((p) => straight[p.id]));
+  expect((await milesOf(placeCards(page)))[0], 'the closest place was skipped').toBe(Math.max(1, Math.round(closest * 1.4)));
+  noErrors(state);
+  await context.close();
+});
+
+test('moving on while Near me is still looking never leaves its button stuck', async ({ browser, baseURL }) => {
+  const { context, state, page } = await appAt(browser, baseURL, S.AVA, '#/c/camp');
+  await context.route(/\/functions\/v1\/road-miles/, async (r) => { await new Promise((done) => setTimeout(done, 1500)); return r.fallback(); });
+  const near = page.getByRole('button', { name: 'Near me' });
+  await near.click();
+  await page.evaluate(() => { location.hash = '#/c/swimming'; });
+  await expect(page.locator('h1', { hasText: 'Swimming holes' })).toBeVisible();
+  await expect(near).toBeEnabled();
+  await near.click();
+  await expect(page.getByText(`Showing the closest ${S.NEAR_COUNT} swimming holes.`)).toBeVisible();
+  // Distance on a card, then another list straight away
+  await page.getByRole('button', { name: 'Show all swimming holes' }).click();
+  await page.evaluate(() => { location.hash = '#/c/views'; });
+  await placeCards(page).nth(1).getByRole('button', { name: /^Show distance to/ }).click();
+  await page.evaluate(() => { location.hash = '#/c/mud'; });
+  await expect(page.locator('h1', { hasText: 'Mud holes' })).toBeVisible();
+  await expect(near).toBeEnabled();
+  noErrors(state);
+  await context.close();
+});
+
+test('Distance with no signal says Unavailable, and one tap later fixes every card', async ({ browser, baseURL }) => {
+  const { context, state, page } = await appAt(browser, baseURL, S.AVA, '#/c/views');
+  const cards = placeCards(page);
+  await expect(cards.nth(5)).toBeVisible();
+  const n = await cards.count();
+  const dead = /route\.localamerica\.us|\/functions\/v1\/road-miles|\/rpc\/poi_distances/;
+  await context.route(dead, (r) => r.abort());
+  await cards.nth(0).getByRole('button', { name: /^Show distance to/ }).click();
+  await expect(cards.getByText('Unavailable')).toHaveCount(n);
+  await context.unroute(dead);
+  await cards.nth(2).getByRole('button', { name: /^Show distance to/ }).click();
+  await expect(cards.locator('[data-miles]')).toHaveCount(n);
+  noErrors(state);
+  await context.close();
+});
+
+test('Near me with location switched off says so, and offers another try', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ permissions: [] });
+  const state = await guard(context, baseURL);
+  const page = await context.newPage();
+  await page.goto('/#/c/swimming');
+  await page.getByRole('button', { name: 'Near me' }).click();
+  await expect(page.getByText('Location access was blocked. Allow it in your browser, then try again.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  noErrors(state);
+  await context.close();
+});
+
+test('searching a town shows its page first, Springfield and Fordland included', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  await page.goto('/');
+  const box = page.getByRole('searchbox');
+  for (const [typed, slug] of [['Springfield', 'springfield'], ['fordland mo', 'fordland'], ['near ava', 'ava'], ['spring', 'springfield']]) {
+    await box.fill(typed);
+    const tiles = page.getByTestId('town-results').locator('a[href^="/near/"]');
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles).toHaveAttribute('href', '/near/' + slug);
+    await expect(page.getByText('No places match.')).toHaveCount(0);
+  }
+  await box.fill('zzzz');
+  await expect(page.getByText('No places match.')).toBeVisible();
+  await box.fill('swim');
+  await expect(page.getByTestId('town-results')).toHaveCount(0);
+  noErrors(state);
+  for (const slug of ['springfield', 'fordland']) {
+    await page.goto('/near/' + slug);
+    await expect(page.locator('a[href^="/places/"]').nth(4)).toBeVisible();
+    await expect(page.locator('select[name="town"]')).toHaveValue(slug[0].toUpperCase() + slug.slice(1));
+  }
+  noErrors(state);
+});
+
+test('the road line: the owner\'s words where a stock 4WD can make it, the old line on the harder ones', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  const byName = (n) => places.find((p) => p.name === n);
+  for (const [name, stock] of [['Scenic View #2', true], ['Wheeling #8', false]]) {
+    await page.goto(`/#/p/${byName(name).id}`);
+    await expect(page.locator('h1', { hasText: name })).toBeVisible();
+    await expect(page.getByText(S.STOCK_LINE)).toHaveCount(stock ? 1 : 0);
+    if (stock) await expect(page.getByText(S.STOCK_LINE)).toBeVisible();
+    await expect(page.getByText('Road not verified.')).toHaveCount(stock ? 0 : 1);
+    await page.goto(`/places/${S.toSlug(name)}`);
+    await expect(page.getByTestId('road-line')).toContainText(stock ? S.STOCK_LINE : 'Road not verified.');
+  }
+  noErrors(state);
 });
 
 test('tiles have real addresses for Google, but a tap stays inside the app', async ({ page, context, baseURL }) => {

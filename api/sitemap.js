@@ -26,7 +26,7 @@ module.exports = async (req, res) => {
   let typePages = [];
   try {
     const dist = await S.loadTownDistances();
-    typePages = S.TOWNS.flatMap((t) => S.townTypes(places, dist[t.slug] || {}).map((g) => ({ loc: `${S.SITE}/near/${t.slug}/${g.slug}` })));
+    typePages = S.TOWNS.flatMap((t) => S.townTypes(places, dist[t.slug] || {}, t.reach).map((g) => ({ loc: `${S.SITE}/near/${t.slug}/${g.slug}` })));
   } catch (e) { console.error(e); }
   const img = (k) => `  <image:image><image:loc>${xmlEsc(S.SITE + S.sizedUrl(k, 1080))}</image:loc></image:image>`;
   const entries = [

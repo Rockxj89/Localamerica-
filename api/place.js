@@ -57,7 +57,10 @@ const ROAD_BY_CATEGORY = {
   'Buildings and stores': 'easy', 'Open Stores': 'easy', 'Popular locations': 'easy',
   'Legends/lore': 'easy', 'Hiking Trails': 'walk', 'Non-vehicle trails': 'walk'
 };
-const roadInfo = (p) => ROAD[ROAD_BY_CATEGORY[p.category] || 'rough'];
+const roadInfo = (p) => (p.road === 'easy' ? ROAD.easy : ROAD[ROAD_BY_CATEGORY[p.category] || 'rough']);
+// Paid places a stock 4WD can make say so in the unlock box, in the owner's words (Dec 22, 2026). Same as the app.
+const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
+const roadLine = (p) => (!p.free && p.road === 'stock' ? STOCK_LINE : roadInfo(p).detail);
 
 const btnBase = 'press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none';
 const btnPrimaryLg = `${btnBase} h-12 gap-2 px-6 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
@@ -408,7 +411,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
-      <p class="mt-2 t-sm text-secondary">${road.detail}</p>
+      <p class="mt-2 t-sm text-secondary" data-testid="road-line">${roadLine(p)}</p>
       <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
       ${sample ? `<p class="mt-2 t-sm text-secondary">Here’s what you get: <a href="/places/${esc(sample.slug)}" class="font-medium text-primary underline underline-offset-2 hover:no-underline">${esc(sample.name)}</a> is a free place, and its coordinates are shown openly: <span class="font-mono text-primary">${coordText(sample)}</span></p>` : ''}

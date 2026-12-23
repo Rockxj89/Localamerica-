@@ -1,5 +1,6 @@
 // Town pages for Google: localamerica.us/near/ava
-// The 3 closest places of each type within 35 estimated driving miles of the town (see ROAD_FACTOR in _site.js), closest types first.
+// The 3 closest places of each type within the town's reach (35 estimated driving miles, farther for Springfield and Fordland;
+// see TOWNS and ROAD_FACTOR in _site.js), closest types first.
 // Built fresh from the database (cached), so new places show up by themselves.
 // SAFETY: no coordinates on these pages at all; distances are rounded to the nearest 5 miles
 // (see roundMiles in _site.js). Photos and names only, same as the free part of a place page.
@@ -28,11 +29,11 @@ function tile(p, miles, town, photo) {
 }
 
 // Groups: [{ category, items: [{ place, miles }] }], closest group first
-function buildGroups(places, miles) {
+function buildGroups(places, miles, reach = S.NEAR_MILES) {
   const byCat = {};
   places.forEach((p) => {
     const m = miles[p.id];
-    if (m == null || m > S.NEAR_MILES) return;
+    if (m == null || m > reach) return;
     (byCat[p.category] = byCat[p.category] || []).push({ place: p, raw: m });
   });
   return Object.entries(byCat).map(([category, list]) => {
@@ -79,7 +80,7 @@ const errorBody = `
   </div>`;
 
 // Town + type page: localamerica.us/near/west-plains/swimming
-// Every place of one type within 35 estimated driving miles of the town, closest first. Only exists when the town has
+// Every place of one type within the town's reach, closest first. Only exists when the town has
 // at least 2 of that type (S.TYPE_PAGE_MIN). Same safety as the town page: no coordinates, miles rounded to 5.
 function typeBody(town, g, photos) {
   const label = S.catPlural(g.category);
@@ -94,7 +95,7 @@ function typeBody(town, g, photos) {
       </nav>
       <header class="space-y-4">
         <h1 class="font-display text-[length:var(--fs-h1)] font-semibold leading-[1.1] tracking-[-0.02em] text-primary">${esc(label)} near ${esc(town.name)}, Missouri</h1>
-        <p class="t-base leading-7 text-secondary">${n} ${esc(label.toLowerCase())} on public land within about ${S.NEAR_MILES} driving miles of ${esc(town.name)}, closest first.</p>
+        <p class="t-base leading-7 text-secondary">${n} ${esc(label.toLowerCase())} on public land within about ${town.reach} driving miles of ${esc(town.name)}, closest first.</p>
       </header>
     </div>
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
@@ -109,7 +110,7 @@ function typePage(res, town, wantType, types, photos, plain) {
   if (!g) return plain(404);
   const label = S.catPlural(g.category);
   const canonical = `${S.SITE}/near/${town.slug}/${g.slug}`;
-  const description = `${g.items.length} ${label.toLowerCase()} on public land within about ${S.NEAR_MILES} driving miles of ${town.name}, Missouri, closest first.`;
+  const description = `${g.items.length} ${label.toLowerCase()} on public land within about ${town.reach} driving miles of ${town.name}, Missouri, closest first.`;
   const firstPhoto = g.items.map((x) => (photos[x.place.id] || [])[0]).find(Boolean);
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -164,10 +165,10 @@ async function townsPage(res, plain) {
   let typesByTown = {};
   try {
     const [places, dist] = await Promise.all([S.loadPlaces(), S.loadTownDistances()]);
-    S.TOWNS.forEach((t) => { typesByTown[t.slug] = S.townTypes(places, dist[t.slug] || {}); });
+    S.TOWNS.forEach((t) => { typesByTown[t.slug] = S.townTypes(places, dist[t.slug] || {}, t.reach); });
   } catch (e) { console.error(e); typesByTown = {}; }
   const canonical = `${S.SITE}/near`;
-  const description = 'Public-land places near 15 Ozarks towns in the Mark Twain National Forest area: campsites, swimming holes, mud holes, trails and more.';
+  const description = `Public-land places near ${S.TOWNS.length} Ozarks towns in the Mark Twain National Forest area: campsites, swimming holes, mud holes, trails and more.`;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -201,11 +202,11 @@ module.exports = async (req, res) => {
   // Photos are a nice-to-have: if they fail, the page still shows (with plain tiles)
   try { photos = await S.loadAllPhotos(); } catch (e) { console.error(e); photos = {}; }
 
-  const types = S.townTypes(places, dist[town.slug] || {});
+  const types = S.townTypes(places, dist[town.slug] || {}, town.reach);
   if (wantType) return typePage(res, town, wantType, types, photos, plain);
 
   const typeLinks = Object.fromEntries(types.map((g) => [g.slug, `/near/${town.slug}/${g.slug}`]));
-  const groups = buildGroups(places, dist[town.slug] || {});
+  const groups = buildGroups(places, dist[town.slug] || {}, town.reach);
   const canonical = `${S.SITE}/near/${town.slug}`;
   const firstPhoto = groups.map((g) => (photos[g.items[0].place.id] || [])[0]).find(Boolean);
   const title = `Places near ${town.name}, Missouri | Local America`;
