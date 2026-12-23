@@ -26,6 +26,9 @@ const LNG_RE = /(?<![\d.])-?\s?(?:8[89]|9[0-6])\.\d{3,}/g;
 
 const toSlug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const isFree = (p) => String(p.access || '').toLowerCase() === 'free';
+// Place types that say "Rough roads likely" unless the place is marked easy (same list as ROAD_BY_CATEGORY in index.html)
+const NOT_ROUGH = ['Buildings and stores', 'Open Stores', 'Popular locations', 'Legends/lore', 'Hiking Trails', 'Non-vehicle trails'];
+const isRoughType = (p) => !NOT_ROUGH.includes(p.category);
 
 // GPS-looking numbers on a page that don't belong to any free place (should always be empty)
 // (A number shown with fewer decimals still matches the free place it was rounded from.)
@@ -65,6 +68,8 @@ async function rest(pathAndQuery) {
   return res.json();
 }
 const publicPlaces = () => rest('poi_public_locations?select=id,name,category,access,latitude,longitude,description&limit=2000');
+// What each place's road is marked as: { place id: 'stock' (a stock 4WD can make it) or 'easy' (any vehicle) }
+const roadMarks = async () => Object.fromEntries((await rest('poi_place_facts?select=location_id,road&road=not.is.null')).map((r) => [r.location_id, r.road]));
 
 async function distancesFrom(spot) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/poi_distances`, {
@@ -91,5 +96,5 @@ const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
 
 module.exports = {
   SUPABASE_URL, SUPABASE_KEY, CHECKOUT_URL, LIVE_URL, AVA, SPRINGFIELD, NEAR_COUNT, STOCK_LINE, PRICE, CAVE_WORD,
-  toSlug, isFree, strayCoordinates, hasAnyCoordinates, milesBetween, rest, publicPlaces, distancesFrom, roadMilesFrom, randomToken
+  toSlug, isFree, isRoughType, strayCoordinates, hasAnyCoordinates, milesBetween, rest, publicPlaces, roadMarks, distancesFrom, roadMilesFrom, randomToken
 };

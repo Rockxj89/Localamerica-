@@ -9,9 +9,10 @@ const FAKE_GPS = { latitude: 36.00001, longitude: -92.00001 }; // made up; only 
 const ALLOWED_HOSTS = new Set(['cdn.tailwindcss.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com']);
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
 
-let places, free, paid, freePlaces;
+let places, free, paid, freePlaces, roads;
 test.beforeAll(async () => {
   places = await S.publicPlaces();
+  roads = await S.roadMarks();
   freePlaces = places.filter(S.isFree);
   free = freePlaces.find((p) => p.latitude != null && p.category !== 'Popular locations') || freePlaces[0];
   paid = places.find((p) => !S.isFree(p) && p.category === 'Established campsites') || places.find((p) => !S.isFree(p));
@@ -324,20 +325,31 @@ test('searching a town shows its page first, Springfield and Fordland included',
   noErrors(state);
 });
 
-test('the road line: the owner\'s words where a stock 4WD can make it, the old line on the harder ones', async ({ page, context, baseURL }) => {
-  const state = await guard(context, baseURL);
-  const byName = (n) => places.find((p) => p.name === n);
-  for (const [name, stock] of [['Scenic View #2', true], ['Wheeling #8', false]]) {
-    await page.goto(`/#/p/${byName(name).id}`);
-    await expect(page.locator('h1', { hasText: name })).toBeVisible();
-    await expect(page.getByText(S.STOCK_LINE)).toHaveCount(stock ? 1 : 0);
-    if (stock) await expect(page.getByText(S.STOCK_LINE)).toBeVisible();
-    await expect(page.getByText('Road not verified.')).toHaveCount(stock ? 0 : 1);
-    await page.goto(`/places/${S.toSlug(name)}`);
-    await expect(page.getByTestId('road-line')).toContainText(stock ? S.STOCK_LINE : 'Road not verified.');
-  }
-  noErrors(state);
-});
+// Examples are picked by their mark in the database, so the owner can switch any place without breaking this test
+for (const mark of ['stock', 'easy', '']) {
+  const says = { stock: 'a stock 4WD can make it', easy: 'any vehicle, in green', '': 'not marked: the old line' }[mark];
+  test(`the road label and line (${says})`, async ({ page, context, baseURL }) => {
+    const p = places.find((x) => !S.isFree(x) && S.isRoughType(x) && (roads[x.id] || '') === mark);
+    test.skip(!p, 'no paid place has this mark right now');
+    const state = await guard(context, baseURL);
+    const label = mark === 'easy' ? 'Easy access' : 'Rough roads likely';
+    const line = { stock: S.STOCK_LINE, easy: 'Reachable by any vehicle.', '': 'Road not verified.' }[mark];
+
+    await page.goto(`/#/p/${p.id}`);
+    const top = page.getByTestId('place-hero');
+    await expect(top.locator('h1', { hasText: p.name })).toBeVisible();
+    await expect(top.getByText(label)).toBeVisible();
+    await expect(page.getByText(mark === 'easy' ? 'Any vehicle' : 'High clearance or 4WD', { exact: true })).toBeVisible();
+    await expect(page.getByText(S.STOCK_LINE)).toHaveCount(mark === 'stock' ? 1 : 0);
+    if (mark === 'stock') await expect(page.getByText(S.STOCK_LINE)).toBeVisible();
+    await expect(page.getByText('Road not verified.')).toHaveCount(mark === '' ? 1 : 0);
+
+    await page.goto(`/places/${S.toSlug(p.name)}`);
+    await expect(page.getByTestId('place-hero').getByText(label)).toBeVisible();
+    await expect(page.getByTestId('road-line')).toContainText(line);
+    noErrors(state);
+  });
+}
 
 test('tiles have real addresses for Google, but a tap stays inside the app', async ({ page, context, baseURL }) => {
   const state = await guard(context, baseURL);
@@ -512,7 +524,7 @@ for (const where of ['app', 'place page']) {
     await expect(page.getByTestId('place-hero').locator('h1', { hasText: paid.name })).toBeVisible();
     const nav = page.locator('.bottom-nav');
     await expect(nav.getByRole('link', { name: 'Home' })).toHaveCount(1);
-    await expect(page.getByText('Rough roads likely')).toHaveCount(paid.category === 'Hiking Trails' ? 0 : 1);
+    await expect(page.getByText('Rough roads likely')).toHaveCount(S.isRoughType(paid) && roads[paid.id] !== 'easy' ? 1 : 0);
     // Put each Unlock button right where the menu sits: the menu has to get out of the way
     for (const b of await page.locator('[data-act="unlock"]').all()) {
       await b.evaluate((el) => { document.body.style.paddingTop = '100vh'; document.body.style.paddingBottom = '100vh'; window.scrollTo(0, window.scrollY + el.getBoundingClientRect().bottom - window.innerHeight + 20); });

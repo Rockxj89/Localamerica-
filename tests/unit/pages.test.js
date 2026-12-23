@@ -17,6 +17,7 @@ const FREE_ROWS = [FREE, SAMPLE];
 
 // Pretend database: answers the same calls the pages make to the live one
 let factsDown = false;
+let roads = [{ location_id: 3, road: 'stock' }, { location_id: 1, road: 'stock' }];
 global.fetch = async (url, init = {}) => {
   const u = String(url);
   const json = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -24,7 +25,7 @@ global.fetch = async (url, init = {}) => {
   if (u.includes('/rest/v1/poi_public_photos')) return json([]);
   if (u.includes('/rest/v1/poi_place_facts')) {
     if (factsDown) return new Response('{}', { status: 500 });
-    return json(u.includes('road=not.is.null') ? [{ location_id: 3, road: 'stock' }, { location_id: 1, road: 'stock' }] : []);
+    return json(u.includes('road=not.is.null') ? roads : []);
   }
   if (u.includes('/rest/v1/rpc/poi_distances')) {
     const at = JSON.parse(init.body || '{}');
@@ -82,6 +83,25 @@ test('a place page still works when the road notes don\'t load', async () => {
   } finally {
     factsDown = false;
     delete require.cache[file]; delete require.cache[placeFile];
+  }
+});
+
+test('a paid place marked easy is green on its page and on the town page, and still costs $4.99 with no GPS', async () => {
+  const files = ['_site.js', 'place.js', 'near.js'].map((f) => path.join(ROOT, 'api', f));
+  const fresh = () => files.forEach((f) => { delete require.cache[f]; }); // forget the remembered places
+  const usual = roads;
+  roads = [{ location_id: 3, road: 'easy' }];
+  fresh();
+  try {
+    const page = (await call('place', { s: 'campsite-8' })).body;
+    assert.ok(page.includes('Easy access') && page.includes('Reachable by any vehicle.'), 'the place page is not green');
+    assert.ok(!page.includes('Rough roads likely') && !page.includes('Road not verified.') && !page.includes(S.STOCK_LINE), 'an old road line is still there');
+    assert.ok(page.includes(`Unlock GPS for ${S.PRICE}`) && !page.includes('37.111') && !page.includes('92.222'), 'the unlock or the GPS changed');
+    const tile = /<article(?:(?!<\/article>)[\s\S])*campsite-8(?:(?!<\/article>)[\s\S])*<\/article>/.exec((await call('near', { t: 'mountain-grove' })).body);
+    assert.ok(tile && tile[0].includes('Easy access') && !tile[0].includes('Rough roads likely'), 'the town page tile is not green');
+  } finally {
+    roads = usual;
+    fresh();
   }
 });
 
