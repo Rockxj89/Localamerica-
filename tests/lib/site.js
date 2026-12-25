@@ -13,6 +13,8 @@ const SPRINGFIELD = { latitude: 37.209, longitude: -93.2923 };
 const NEAR_COUNT = 5;
 // Paid places a stock 4WD can make say so, in the owner's words (Dec 22, 2026)
 const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
+// Paid places any vehicle can make say so too (Dec 25, 2026)
+const EASY_LINE = 'On public land, and any vehicle can make it. Roads change with the weather, so check conditions before you go.';
 const PRICE = '$4.99';
 
 // Owner's rule (Nov 21 and Nov 23, 2026): no caves in the app, not as places and not in the wording
@@ -95,6 +97,6 @@ async function roadMilesFrom(spot, extra = {}) {
 const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 module.exports = {
-  SUPABASE_URL, SUPABASE_KEY, CHECKOUT_URL, LIVE_URL, AVA, SPRINGFIELD, NEAR_COUNT, STOCK_LINE, PRICE, CAVE_WORD,
+  SUPABASE_URL, SUPABASE_KEY, CHECKOUT_URL, LIVE_URL, AVA, SPRINGFIELD, NEAR_COUNT, STOCK_LINE, EASY_LINE, PRICE, CAVE_WORD,
   toSlug, isFree, isRoughType, strayCoordinates, hasAnyCoordinates, milesBetween, rest, publicPlaces, roadMarks, distancesFrom, roadMilesFrom, randomToken
 };

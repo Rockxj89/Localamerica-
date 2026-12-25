@@ -27,7 +27,10 @@ From the repo root:
   (uses `tests/server.js` as a local stand-in for Vercel; set `BASE_URL=https://localamerica.us` to test the live site)
 - `node --test "tests/live/*.test.js"`
 
-In Claude's workspace, which can't reach the script sites, add `CHROME_PATH=/usr/bin/google-chrome`,
-`LA_BROWSER_PROXY=$HTTPS_PROXY` and `LA_LOCAL_CDN_DIR=<folder holding supabase.js from @supabase/supabase-js@2.45.4 dist/umd>`.
+In Claude's workspace add `CHROME_PATH=/usr/bin/google-chrome` and `LA_BROWSER_PROXY=$HTTPS_PROXY`.
+
+The look (`la.css`) is built ahead of time with Tailwind. After changing any class name run `node tools/build-css/build.js`
+(needs `cd tests && npm ci` once). A pull request fails if that was forgotten. A class name put together while the page
+runs (like `grid-cols-${n}`) must also be listed under `safelist` in `tools/build-css/tailwind.config.js`.
 
 When the owner's rules change (for example the Near me count or the price), change `tests/lib/site.js` in the same pull request.

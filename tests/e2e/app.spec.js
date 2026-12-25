@@ -301,11 +301,11 @@ test('Near me with location switched off says so, and offers another try', async
   await context.close();
 });
 
-test('searching a town shows its page first, Springfield and Fordland included', async ({ page, context, baseURL }) => {
+test('searching a town shows its page first, the towns around Springfield included', async ({ page, context, baseURL }) => {
   const state = await guard(context, baseURL);
   await page.goto('/');
   const box = page.getByRole('searchbox');
-  for (const [typed, slug] of [['Springfield', 'springfield'], ['fordland mo', 'fordland'], ['near ava', 'ava'], ['spring', 'springfield']]) {
+  for (const [typed, slug] of [['Springfield', 'springfield'], ['fordland mo', 'fordland'], ['near ava', 'ava'], ['spring', 'springfield'], ['nixa', 'nixa'], ['ozark mo', 'ozark'], ['Marshfield', 'marshfield']]) {
     await box.fill(typed);
     const tiles = page.getByTestId('town-results').locator('a[href^="/near/"]');
     await expect(tiles).toHaveCount(1);
@@ -317,7 +317,7 @@ test('searching a town shows its page first, Springfield and Fordland included',
   await box.fill('swim');
   await expect(page.getByTestId('town-results')).toHaveCount(0);
   noErrors(state);
-  for (const slug of ['springfield', 'fordland']) {
+  for (const slug of ['springfield', 'fordland', 'nixa', 'ozark', 'marshfield']) {
     await page.goto('/near/' + slug);
     await expect(page.locator('a[href^="/places/"]').nth(4)).toBeVisible();
     await expect(page.locator('select[name="town"]')).toHaveValue(slug[0].toUpperCase() + slug.slice(1));
@@ -333,7 +333,7 @@ for (const mark of ['stock', 'easy', '']) {
     test.skip(!p, 'no paid place has this mark right now');
     const state = await guard(context, baseURL);
     const label = mark === 'easy' ? 'Easy access' : 'Rough roads likely';
-    const line = { stock: S.STOCK_LINE, easy: 'Reachable by any vehicle.', '': 'Road not verified.' }[mark];
+    const line = { stock: S.STOCK_LINE, easy: S.EASY_LINE, '': 'Road not verified.' }[mark];
 
     await page.goto(`/#/p/${p.id}`);
     const top = page.getByTestId('place-hero');
@@ -341,7 +341,8 @@ for (const mark of ['stock', 'easy', '']) {
     await expect(top.getByText(label)).toBeVisible();
     await expect(page.getByText(mark === 'easy' ? 'Any vehicle' : 'High clearance or 4WD', { exact: true })).toBeVisible();
     await expect(page.getByText(S.STOCK_LINE)).toHaveCount(mark === 'stock' ? 1 : 0);
-    if (mark === 'stock') await expect(page.getByText(S.STOCK_LINE)).toBeVisible();
+    await expect(page.getByText(S.EASY_LINE)).toHaveCount(mark === 'easy' ? 1 : 0);
+    if (mark) await expect(page.getByText(line)).toBeVisible();
     await expect(page.getByText('Road not verified.')).toHaveCount(mark === '' ? 1 : 0);
 
     await page.goto(`/places/${S.toSlug(p.name)}`);

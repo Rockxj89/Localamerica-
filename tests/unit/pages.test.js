@@ -69,7 +69,19 @@ test('the road line: the owner\'s words on paid places a stock 4WD can make, the
   // The app says exactly the same, and only through the same mark
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.equal(html.split(S.STOCK_LINE).length, 2, 'the app has a different line');
-  assert.match(html, /const saysStock = \(l\) => !isFree\(l\) && roadFact\(l\) === 'stock';/);
+  assert.equal(html.split(S.EASY_LINE).length, 2, 'the app has a different line for easy places');
+  assert.match(html, /const roadLine = \(l\) => \(isFree\(l\) \? '' : \(\{ stock: STOCK_LINE, easy: EASY_LINE \}\)\[roadFact\(l\)\] \|\| ''\);/);
+});
+
+test('the app and the Google pages bring their own look, fonts and scripts (nothing slow from other sites)', async () => {
+  const pages = { home: fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), place: (await call('place', { s: 'campsite-8' })).body, town: (await call('near', { t: 'ava' })).body, faq: (await call('faq', {})).body };
+  const v = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'la.css'), 'utf8')).digest('hex').slice(0, 10);
+  for (const [name, html] of Object.entries(pages)) {
+    assert.ok(!/cdn\.tailwindcss\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(html), name + ' loads something from another site');
+    assert.equal(html.split(`/la.css?v=${v}"`).length, 2, name + ' does not load the newest la.css (run node tools/build-css/build.js)');
+    assert.ok(html.lastIndexOf('</style>', html.indexOf('/la.css?v=')) > 0, name + ': la.css has to come after the page\'s own styles');
+    for (const m of html.matchAll(/["(](\/(?:fonts|vendor)\/[^")]+)[")]/g)) assert.ok(fs.existsSync(path.join(ROOT, m[1])), m[1] + ' is missing');
+  }
 });
 
 test('a place page still works when the road notes don\'t load', async () => {
@@ -94,7 +106,7 @@ test('a paid place marked easy is green on its page and on the town page, and st
   fresh();
   try {
     const page = (await call('place', { s: 'campsite-8' })).body;
-    assert.ok(page.includes('Easy access') && page.includes('Reachable by any vehicle.'), 'the place page is not green');
+    assert.ok(page.includes('Easy access') && page.includes(S.EASY_LINE), 'the place page is not green');
     assert.ok(!page.includes('Rough roads likely') && !page.includes('Road not verified.') && !page.includes(S.STOCK_LINE), 'an old road line is still there');
     assert.ok(page.includes(`Unlock GPS for ${S.PRICE}`) && !page.includes('37.111') && !page.includes('92.222'), 'the unlock or the GPS changed');
     const tile = /<article(?:(?!<\/article>)[\s\S])*campsite-8(?:(?!<\/article>)[\s\S])*<\/article>/.exec((await call('near', { t: 'mountain-grove' })).body);
@@ -148,12 +160,11 @@ test('town + type pages: only with 2 or more in range, closest first, no coordin
   assert.equal(missing.status, 404);
 });
 
-test('Springfield and Fordland look farther out than the other towns, and every list of towns matches', async () => {
+test('the towns farther from the forest look farther out than the others, and every list of towns matches', async () => {
   const site = require(path.join(ROOT, 'api', '_site.js'));
   const reach = Object.fromEntries(site.TOWNS.map((t) => [t.name, t.reach]));
-  assert.equal(reach.Springfield, 75);
-  assert.equal(reach.Fordland, 50);
-  assert.ok(site.TOWNS.every((t) => reach[t.name] === 35 || ['Springfield', 'Fordland'].includes(t.name)), 'another town\'s reach changed');
+  const FARTHER = { Springfield: 75, Fordland: 50, Nixa: 60, Ozark: 50, Marshfield: 60 };
+  assert.deepEqual(Object.fromEntries(Object.entries(reach).filter(([, r]) => r !== 35)), FARTHER, 'a town\'s reach changed');
   const names = site.TOWNS.map((t) => t.name).sort();
   const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const list = (text) => [...text.matchAll(/'([A-Z][A-Za-z ]+)'/g)].map((m) => m[1]).sort();

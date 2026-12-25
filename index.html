@@ -31,9 +31,26 @@
 </script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/jpeg" href="Notes_261110_202947_da0.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<script>
+  // Ask for the places, photos and quick facts right away, while the rest of the page is still arriving. loadData() uses
+  // these answers, and asks again itself if one didn't come. Same public data and same public key as everywhere else.
+  window.laEarly = (function () {
+    try {
+      var key = 'sb_publishable_2ExdXbNtW9HpuOGAq1Oa7g_gPdONH_s';
+      var get = function (q) {
+        return fetch('https://ycdlxdijrlfsxvxksyrq.supabase.co/rest/v1/' + q, { headers: { apikey: key, Authorization: 'Bearer ' + key } })
+          .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return Array.isArray(d) ? { data: d } : null; }).catch(function () { return null; });
+      };
+      return {
+        places: get('poi_public_locations?select=*&order=name.asc&offset=0&limit=1000'),
+        photos: get('poi_public_photos?select=*&order=id.asc&offset=0&limit=5000'),
+        facts: get('poi_place_facts?select=location_id,cell,sky,near_town,road&offset=0&limit=1000')
+      };
+    } catch (e) { return {}; }
+  })();
+</script>
+<link rel="preload" href="/fonts/fraunces-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Meta (Facebook) Pixel: same pixel as the Glide guide -->
 <script src="pixel.js"></script>
 <!-- Microsoft Clarity: anonymous recordings, GPS masked (Project ID lives in clarity.js) -->
@@ -42,6 +59,11 @@
 <script src="bottom-nav.js" defer></script>
 <script src="signup.js"></script>
 <style>
+  /* The same fonts as before (Inter and Fraunces from Google Fonts), served from our own site so phones don't wait on another one */
+  @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/inter-latin-ext-v1.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/inter-latin-v1.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 600 700; font-display: swap; src: url(/fonts/fraunces-latin-ext-v1.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 600 700; font-display: swap; src: url(/fonts/fraunces-latin-v1.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
   :root {
     --ease-out: cubic-bezier(.2, .8, .2, 1);
     --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 400ms;
@@ -230,38 +252,9 @@
     setTimeout(window.laBootDone, 15000); // never leave it up if something fails
   })();
 </script>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script>
-  // Same palette as the Glide guide
-  tailwind.config = { theme: { extend: {
-    fontFamily: {
-      sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-      display: ['Fraunces', 'ui-serif', 'Georgia', 'serif']
-    },
-    borderRadius: { card: '24px', tile: '20px' },
-    boxShadow: {
-      ring: '0 0 0 1px rgb(255 255 255 / .07)',
-      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
-      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
-      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
-      btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
-    },
-    colors: {
-      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
-      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
-      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
-      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
-      okweak: '#14301F', okink: '#86D9A2',
-      infoweak: '#13283A', infoink: '#96C7EE',
-      warnweak: '#33220F', warnink: '#F5A962',
-      errweak: '#3A1A17', errink: '#F58C7F',
-      // Colored words for the access and road labels (no highlighted background)
-      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466',
-      actionblue: '#1D5FA8', actionbluehover: '#174D8A'
-    }
-  } } };
-</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<!-- The look: Tailwind, already built (tools/build-css). Never edit la.css by hand; after changing any class, run "node tools/build-css/build.js" -->
+<link rel="stylesheet" href="/la.css?v=e99c198072">
+<script src="/vendor/supabase-js-2.45.4.js"></script>
 <!-- Plain links for readers that don't run the app (some AI tools). The app itself never shows this.
      api/category.js swaps the part between the LINKS markers for that place type's own place links. -->
 <noscript>
@@ -560,7 +553,9 @@ const roadFact = (l) => (state.facts && state.facts[l.id] && state.facts[l.id].r
 const roadInfo = (l) => (roadFact(l) === 'easy' ? ROAD.easy : ROAD[ROAD_BY_CATEGORY[l.category] || 'rough']);
 // Paid places a stock 4WD can make say so in the unlock box, in the owner's words (Dec 22, 2026)
 const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
-const saysStock = (l) => !isFree(l) && roadFact(l) === 'stock';
+// Paid places any vehicle can make (green "Easy access") say so there too, in the owner's words (Dec 25, 2026)
+const EASY_LINE = 'On public land, and any vehicle can make it. Roads change with the weather, so check conditions before you go.';
+const roadLine = (l) => (isFree(l) ? '' : ({ stock: STOCK_LINE, easy: EASY_LINE })[roadFact(l)] || '');
 
 // Friendly place-type names and short links (same as the Glide guide: /camp, /swimming, ...)
 const CATEGORY_LABELS = {
@@ -914,11 +909,15 @@ function startHandedOffUnlock() {
 async function loadData() {
   sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
   flushPendingEvents();
+  // Asked for at the top of the page (laEarly); used once, so "Try again" always asks fresh
+  const none = Promise.resolve(null), e = window.laEarly || {};
+  const early = { places: e.places || none, photos: e.photos || none, facts: e.facts || none };
+  window.laEarly = null;
   const [l, p, f] = await Promise.all([
-    sb.from('poi_public_locations').select('*').order('name').range(0, 999),
-    sb.from('poi_public_photos').select('*').order('id').range(0, 4999),
+    early.places.then((r) => r || sb.from('poi_public_locations').select('*').order('name').range(0, 999)),
+    early.photos.then((r) => r || sb.from('poi_public_photos').select('*').order('id').range(0, 4999)),
     // Quick facts (cell, night sky, nearest town): optional extra, the app works without them
-    sb.from('poi_place_facts').select('location_id,cell,sky,near_town,road').range(0, 999).then((r) => r, () => ({ data: [] }))
+    early.facts.then((r) => r || sb.from('poi_place_facts').select('location_id,cell,sky,near_town,road').range(0, 999)).then((r) => r, () => ({ data: [] }))
   ]);
   if (l.error) throw new Error('Could not load places: ' + l.error.message);
   if (p.error) throw new Error('Could not load photos: ' + p.error.message);
@@ -1301,12 +1300,12 @@ function logoSvg(matrix, size = 'max-w-[38rem]') {
 
 // Towns with their own page at /near/<slug> (same list as TOWNS in api/_site.js), A to Z
 const TOWN_NAMES = ['Ava', 'Cabool', 'Eminence', 'Fordland', 'Forsyth', 'Gainesville', 'Hartville', 'Houston', 'Lebanon',
-  'Licking', 'Mansfield', 'Mountain Grove', 'Mountain View', 'Springfield', 'West Plains', 'Willow Springs', 'Winona'];
+  'Licking', 'Mansfield', 'Marshfield', 'Mountain Grove', 'Mountain View', 'Nixa', 'Ozark', 'Springfield', 'West Plains', 'Willow Springs', 'Winona'];
 const townSlug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 // Town tile photos from Wikimedia Commons (free licenses; credits shown under the list).
 // Served through Vercel's resizer, so visitors never load anything from Wikimedia directly.
-// Licking and Fordland have no free photo yet, so they keep the plain tile.
+// Licking, Fordland and Nixa have no free photo yet, so they keep the plain tile.
 const WM = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
 const LIC = {
   'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
@@ -1324,8 +1323,10 @@ const TOWN_PHOTOS = {
   'Houston':        { f: 'f/fb/Texas_County_Missouri_Administrative_Center_20150314_1.jpg', page: 'Texas_County_Missouri_Administrative_Center_20150314_1.jpg', by: 'Kbh3rd', lic: 'CC BY 4.0' },
   'Lebanon':        { f: 'f/fc/Route_66_sign_in_Boswell_Park%2C_Lebanon_Missouri.jpg', page: 'Route_66_sign_in_Boswell_Park,_Lebanon_Missouri.jpg', by: 'UnitedShoes', lic: 'CC0' },
   'Mansfield':      { f: 'f/f1/LauraIngallsWilder-RockyRidgeFarm-MansfieldMO.JPG', page: 'LauraIngallsWilder-RockyRidgeFarm-MansfieldMO.JPG', by: 'TimothyMN', lic: 'CC BY-SA 3.0' },
+  'Marshfield':     { f: '0/09/Webster_County_Missouri_Courthouse_2017.jpg', page: 'Webster_County_Missouri_Courthouse_2017.jpg', by: 'Larry D. Moore', lic: 'CC BY 4.0' },
   'Mountain Grove': { f: '4/48/Mountain-Grove-caboose-mo.jpg', page: 'Mountain-Grove-caboose-mo.jpg', by: 'Brian Stansberry', lic: 'CC BY 4.0' },
   'Mountain View':  { f: 'f/fa/Mountain-View-1st-St-mo.jpg', page: 'Mountain-View-1st-St-mo.jpg', by: 'Brian Stansberry', lic: 'CC BY 4.0' },
+  'Ozark':          { f: 'd/d7/Christian_County_MO_Courthouse_20151022-158.jpg', page: 'Christian_County_MO_Courthouse_20151022-158.jpg', by: 'Kbh3rd', lic: 'CC BY 4.0' },
   'Springfield':    { f: 'f/f0/Downtown_Springfield%2C_MO_and_Hammons_Field.jpg', page: 'Downtown_Springfield,_MO_and_Hammons_Field.jpg', by: 'Raschmidt87', lic: 'CC BY-SA 4.0' },
   'West Plains':    { f: '4/4b/Courthouse_Square_Historic_District_%28West_Plains%2C_Missouri%29_ee.jpg', page: 'Courthouse_Square_Historic_District_(West_Plains,_Missouri)_ee.jpg', by: 'Doncram', lic: 'CC BY-SA 4.0', pos: '50% 40%' },
   'Willow Springs': { f: '6/62/Willow-Springs-Main-St-mo.jpg', page: 'Willow-Springs-Main-St-mo.jpg', by: 'Brian Stansberry', lic: 'CC BY 4.0' },
@@ -1748,7 +1749,7 @@ function viewPlace(id) {
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
         <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
       </div>
-      ${saysStock(l) ? `<p class="mt-2 t-sm text-secondary" data-testid="road-line">${STOCK_LINE}</p>` : ''}
+      ${roadLine(l) ? `<p class="mt-2 t-sm text-secondary" data-testid="road-line">${roadLine(l)}</p>` : ''}
       <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${CFG.UNLOCK_PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
       <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
       ${inAppBrowser && !inAppAndroid ? `
@@ -1765,7 +1766,7 @@ function viewPlace(id) {
       <details class="mt-4 t-sm text-secondary">
         <summary class="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline decoration-white/25 underline-offset-4 hover:decoration-current">More</summary>
         <div class="mt-3 space-y-2">
-          ${saysStock(l) ? '' : `<p>${road.detail}</p>`}
+          ${roadLine(l) ? '' : `<p>${road.detail}</p>`}
   <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
   ${sample ? `<p class="mt-2 t-sm text-secondary">Here’s what you get: <a href="#/p/${sample.id}" class="font-medium text-primary underline underline-offset-2 hover:no-underline">${esc(sample.name)}</a> is a free place, and its coordinates are shown openly: <span class="font-mono text-primary">${Number(sample.latitude).toFixed(5)}, ${Number(sample.longitude).toFixed(5)}</span></p>` : ''}
   <p class="t-xs text-secondary">Your purchase is saved in the browser you pay in. If you opened this app from Facebook, open it in your regular browser first so your unlock is there next time. Payments are processed by Stripe.</p>
@@ -1970,9 +1971,13 @@ function videoCard(file, n, big) {
     </a>` : ''}
   </div>`;
 }
+// The still on a place page loads only once it's close to the screen: some phones download most of the video for it.
+const soon = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach((x) => { if (x.isIntersecting) { soon.unobserve(x.target); startVideo(x.target); } }), { rootMargin: '300px' }) : null;
+function startVideo(v) { if (v.dataset.src) { v.src = v.dataset.src; v.removeAttribute('data-src'); } }
+function watchVideos() { document.querySelectorAll('#view video[data-src]').forEach((v) => (soon ? soon.observe(v) : startVideo(v))); }
 const videoTile = (file, shape, solo, n) => `
   <button type="button" data-act="vv-open" data-f="${file}"${solo ? ' data-solo="1"' : ''} aria-label="Play video" class="lift press relative block ${shape} w-full min-w-0 overflow-hidden rounded-tile bg-black shadow-card">
-    <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" src="${VIDEO_BASE}${file}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
+    <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" data-src="${VIDEO_BASE}${file}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
     <span class="absolute inset-0 flex items-center justify-center">
       <span class="flex h-14 w-14 items-center justify-center rounded-full text-white" style="background: rgba(0,0,0,.55);">
         <svg viewBox="0 0 24 24" class="h-7 w-7" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
@@ -2239,6 +2244,7 @@ function render() {
   fillSoon();
   document.getElementById('app').classList.toggle('is-home', view.dataset.page === 'home');
   document.getElementById('app').classList.toggle('has-hero', !!view.querySelector('.place-hero'));
+  watchVideos();
   if (window.LAFlag) window.LAFlag.scan();
   syncMiniLogo(view.dataset.page);
   syncFooter(a);

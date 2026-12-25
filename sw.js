@@ -1,5 +1,5 @@
 // Local America service worker: app shell cached, data always fresh
-const CACHE = 'local-america-v12';
+const CACHE = 'local-america-v13';
 const SHELL = ['./', './index.html', './manifest.json', './pixel.js'];
 
 self.addEventListener('install', (event) => {
@@ -72,7 +72,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Everything else (Tailwind, supabase-js, manifest): cache first, refresh in background
+  // Fonts, the built styles and supabase-js carry their version in the address, so the browser's own cache keeps them
+  if (url.origin === self.location.origin && (url.pathname.startsWith('/fonts/') || url.pathname === '/la.css' || url.pathname.startsWith('/vendor/supabase-js-'))) return;
+
+  // Everything else (manifest, small scripts): cache first, refresh in background
   event.respondWith(
     caches.match(req).then((cached) => {
       const fresh = fetch(req).then((res) => {

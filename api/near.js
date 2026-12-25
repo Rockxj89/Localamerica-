@@ -1,5 +1,5 @@
 // Town pages for Google: localamerica.us/near/ava
-// The 3 closest places of each type within the town's reach (35 estimated driving miles, farther for Springfield and Fordland;
+// The 3 closest places of each type within the town's reach (35 estimated driving miles, farther for the towns that are farther from the forest;
 // see TOWNS and ROAD_FACTOR in _site.js), closest types first.
 // Built fresh from the database (cached), so new places show up by themselves.
 // SAFETY: no coordinates on these pages at all; distances are rounded to the nearest 5 miles
@@ -197,10 +197,9 @@ module.exports = async (req, res) => {
 
   let places, dist, photos;
   try {
-    [places, dist] = await Promise.all([S.loadPlaces(), S.loadTownDistances()]);
+    // Photos are a nice-to-have: if they fail, the page still shows (with plain tiles)
+    [places, dist, photos] = await Promise.all([S.loadPlaces(), S.loadTownDistances(), S.loadAllPhotos().catch((e) => { console.error(e); return {}; })]);
   } catch (e) { console.error(e); return plain(503); }
-  // Photos are a nice-to-have: if they fail, the page still shows (with plain tiles)
-  try { photos = await S.loadAllPhotos(); } catch (e) { console.error(e); photos = {}; }
 
   const types = S.townTypes(places, dist[town.slug] || {}, town.reach);
   if (wantType) return typePage(res, town, wantType, types, photos, plain);
