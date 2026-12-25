@@ -589,3 +589,17 @@ for (const where of ['app', 'place page']) {
     noErrors(state);
   });
 }
+
+test('opening Home draws it once, so phones don\'t download every photo twice', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  await page.addInitScript(() => {
+    window.__heroes = 0;
+    new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.querySelector && n.querySelector('.hero-img')) window.__heroes++; }))).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/');
+  await expect(page.locator('.hero h1')).toBeVisible();
+  await expect.poll(() => state.calls.filter((c) => c.action === 'unlocked').length).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => window.__heroes)).toBe(1);
+  noErrors(state);
+});

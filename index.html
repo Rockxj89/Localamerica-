@@ -1935,7 +1935,7 @@ function loadVideos() {
       rows.forEach((v) => { if (typeof v.band === 'number' && v.band > 0.1 && v.band < 1) vid.band[v.file] = v.band; if (Number.isInteger(v.place) && v.place > 0) { vid.place[v.file] = v.place; if (typeof v.area === 'string' && v.area.trim()) vid.area[v.file] = v.area.trim().slice(0, 60); } });
     })
     .catch(() => { vid.failed = true; })
-    .finally(() => { vid.loading = false; const pg = (location.hash.slice(1) || '/').split('/')[1]; if (pg === 'videos' || pg === 'p') render(); });
+    .finally(() => { vid.loading = false; const pg = (location.hash.slice(1) || '/').split('/')[1]; if (pg === 'videos' || pg === 'p') render({ ifChanged: pg === 'p' }); });
 }
 // The video that belongs to a place (first one in the list), or null
 function placeVideo(id) {
@@ -2203,8 +2203,10 @@ function syncFooter(a) {
   ['footNote', 'footStart'].forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = !onPlace; });
   renderInstall();
 }
-let lastRouteKey = '';
-function render() {
+let lastRouteKey = '', lastHtml = null;
+// opts.ifChanged: redraw only when the page would come out different. Used for the second look right after opening (once the
+// saved unlocks are in), because drawing the same page again made phones download every photo twice.
+function render(opts) {
   const view = $('#view');
   if (state.ready || state.error) window.laBootDone();
   if (state.error) {
@@ -2244,6 +2246,8 @@ function render() {
   else if (a === 'towns') html = viewTowns();
   else if (a === 'videos') { vid.shown = key === lastRouteKey ? vid.shown : VIDEO_BATCH; html = viewVideos(); }
   else html = viewHome();
+  if (opts && opts.ifChanged === true && key === lastRouteKey && html === lastHtml) return;
+  lastHtml = html;
   view.dataset.page = (a === 'c' || a === 'places' || a === 'towns') ? 'list' : (a || 'home');
   view.innerHTML = html;
   fillSoon();
@@ -2458,7 +2462,7 @@ loadData()
     logEvent('app_open', null, { standalone: isStandalone, inAppBrowser });
     await handleCheckoutReturn();
     await loadUnlocked();
-    render();
+    render({ ifChanged: true });
     startHandedOffUnlock();
   })
   .catch((err) => { state.error = err.message || String(err); render(); });
