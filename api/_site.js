@@ -123,7 +123,7 @@ const byTypeThenNumber = (a, b) => a.category.localeCompare(b.category) || (plac
 
 // ---------- towns (for /near/<town> pages and photo labels) ----------
 // Same town centers as the private Towns & Rivers page (towns.html).
-// Also listed in index.html (TOWN_NAMES), signup.js and signup_new_spots() (supabase/sql/2026-12-22-springfield-fordland-road-line.sql):
+// Also listed in index.html (TOWN_NAMES), signup.js and signup_new_spots() (supabase/sql/2026-12-25-nixa-ozark-marshfield.sql):
 // keep them all in step.
 const NEAR_MILES = 35;   // how far out a town page looks, unless the town has its own reach (last number below)
 const TOWNS = [
@@ -142,9 +142,12 @@ const TOWNS = [
   ['Forsyth', 36.6851, -93.1199, 'Campsites, mud holes, ponds and trails a short drive from Forsyth.'],
   ['Licking', 37.4995, -91.8571, 'Campsites, ponds and trails within 35 miles of Licking, all on public land.'],
   ['Houston', 37.3262, -91.9560, 'Campsites, trails and mud holes a short drive from Houston, Missouri.'],
-  // About an hour from the forest, so these two look farther out
+  // Farther from the forest (up to about an hour), so these look farther out
   ['Springfield', 37.2090, -93.2923, 'Wheeling, mud holes, campsites and swimming within 75 miles of Springfield, all on public land.', 75],
-  ['Fordland', 37.1570, -92.9402, 'Wheeling, mud holes, swimming and bluffs within 50 miles of Fordland, all on public land.', 50]
+  ['Fordland', 37.1570, -92.9402, 'Wheeling, mud holes, swimming and bluffs within 50 miles of Fordland, all on public land.', 50],
+  ['Nixa', 37.0434, -93.2944, 'Wheeling, campsites, mud holes and ponds within 60 miles of Nixa, all on public land.', 60],
+  ['Ozark', 37.0209, -93.2060, 'Wheeling, campsites, mud holes and scenic views within 50 miles of Ozark, all on public land.', 50],
+  ['Marshfield', 37.3387, -92.9071, 'Campsites, swimming holes, wheeling and bluffs within 60 miles of Marshfield, all on public land.', 60]
 ].map(([name, lat, lng, intro, reach]) => ({ name, slug: toSlug(name), lat, lng, intro, reach: reach || NEAR_MILES }));
 
 const PER_TYPE = 3;      // closest places of each type on a town page

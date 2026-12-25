@@ -60,7 +60,9 @@ const ROAD_BY_CATEGORY = {
 const roadInfo = (p) => (p.road === 'easy' ? ROAD.easy : ROAD[ROAD_BY_CATEGORY[p.category] || 'rough']);
 // Paid places a stock 4WD can make say so in the unlock box, in the owner's words (Dec 22, 2026). Same as the app.
 const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
-const roadLine = (p) => (!p.free && p.road === 'stock' ? STOCK_LINE : roadInfo(p).detail);
+// Paid places any vehicle can make (green "Easy access"): the owner's words too (Dec 25, 2026)
+const EASY_LINE = 'On public land, and any vehicle can make it. Roads change with the weather, so check conditions before you go.';
+const roadLine = (p) => (!p.free && ({ stock: STOCK_LINE, easy: EASY_LINE })[p.road]) || roadInfo(p).detail;
 
 const btnBase = 'press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none';
 const btnPrimaryLg = `${btnBase} h-12 gap-2 px-6 bg-accent text-accentfg shadow-btn hover:bg-accenthover`;
@@ -77,32 +79,10 @@ function shortText(text, len) {
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), len - 20)).trim() + '…';
 }
 
-// The look (Tailwind and its colors). In the head on most pages; on place pages it comes right after the
+// The look: Tailwind, already built (tools/build-css). At the end of the head on most pages (it has to come after the
+// page's own styles, as it always did); on place pages it comes right after the
 // placeholder below, so a slow connection sees a photo-shaped placeholder instead of a blank screen.
-const TAILWIND = `<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script>
-  tailwind.config = { theme: { extend: {
-    fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'], display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'] },
-    borderRadius: { card: '24px', tile: '20px' },
-    boxShadow: {
-      ring: '0 0 0 1px rgb(255 255 255 / .07)',
-      card: '0 0 0 1px rgb(255 255 255 / .06), 0 2px 4px rgb(0 0 0 / .3), 0 10px 28px rgb(0 0 0 / .35)',
-      lift: '0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5)',
-      float: '0 0 0 1px rgb(255 255 255 / .09), 0 8px 24px rgb(0 0 0 / .45), 0 24px 56px rgb(0 0 0 / .55)',
-      btn: 'inset 0 1px 0 rgb(255 255 255 / .15), 0 1px 2px rgb(0 0 0 / .18)'
-    },
-    colors: {
-      accent: '#15803D', accentfg: '#FFFFFF', accenthover: '#1A9449', warn: '#F5A524',
-      primary: '#F2ECDF', secondary: '#C3CBBE', tertiary: '#8E9B8F',
-      page: '#0C140F', raised: '#16211A', inset: '#1B2820',
-      line: '#2C3D31', lineweak: '#213027', linestrong: '#3E5444',
-      okweak: '#14301F', okink: '#86D9A2', infoweak: '#13283A', infoink: '#96C7EE',
-      warnweak: '#33220F', warnink: '#F5A962', errweak: '#3A1A17', errink: '#F58C7F',
-      freeblue: '#7DB8F2', paid: '#D9C397', paidgreen: '#D9C397', roadred: '#F27466'
-    }
-  } } };
-</script>
-`;
+const TAILWIND = '<link rel="stylesheet" href="/la.css?v=e99c198072">\n';
 const BOOT = `<div id="boot" class="flag-bg" aria-hidden="true"><div>
   <div class="sk-hero sk-hero-place ph"><span class="sk ph" style="width:55%;height:1rem"></span><span class="sk ph" style="width:70%;height:2.6rem"></span><span class="sk ph" style="width:40%;height:1.1rem"></span><span class="sk ph" style="width:100%;height:3.5rem"></span></div>
 </div></div>
@@ -158,14 +138,17 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
 <meta name="twitter:image" content="${esc(image)}">
 <link rel="icon" type="image/jpeg" href="${LOGO}">
 <link rel="manifest" href="/manifest.json">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
-${placePage ? '' : TAILWIND}
+<link rel="preload" href="/fonts/fraunces-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin-v1.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/pixel.js"></script>
 <script src="/clarity.js"></script>
 <script src="/flag.js" defer></script>
 <style>
+  /* The same fonts as before (Inter and Fraunces from Google Fonts), served from our own site so phones don't wait on another one */
+  @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/inter-latin-ext-v1.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/inter-latin-v1.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+  @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 600 700; font-display: swap; src: url(/fonts/fraunces-latin-ext-v1.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 600 700; font-display: swap; src: url(/fonts/fraunces-latin-v1.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
   :root {
     --ease-out: cubic-bezier(.2, .8, .2, 1); --dur-fast: 150ms; --dur-base: 220ms; --dur-slow: 400ms;
     --shadow-lift: 0 0 0 1px rgb(255 255 255 / .1), 0 4px 8px rgb(0 0 0 / .35), 0 18px 44px rgb(0 0 0 / .5);
@@ -269,7 +252,7 @@ ${placePage ? `  /* ---- Loading: photo-shaped placeholders (plain CSS, so they 
     .hero-img { animation: none; transform: none; }
   }
 </style>
-${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
+${placePage ? '' : TAILWIND}${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body class="font-sans"${bodyAttrs}>
 ${placePage ? BOOT + TAILWIND : ''}
@@ -394,8 +377,23 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
   const videoBox = vfile ? `
     <section>
       <div class="aspect-[16/10] w-full overflow-hidden rounded-tile bg-black shadow-card">
-        <video class="h-full w-full object-contain" src="${esc(VIDEO_BASE + vfile)}#t=0.1" controls playsinline preload="metadata" aria-label="${esc(p.name)} video"></video>
+        <video class="h-full w-full object-contain" data-src="${esc(VIDEO_BASE + vfile)}#t=0.1" controls playsinline preload="metadata" aria-label="${esc(p.name)} video"></video>
       </div>
+      <script>
+        // The video waits for the main photo and until it's on the screen: some phones download most of it just to show the first frame
+        (function () {
+          var v = document.currentScript.parentNode.querySelector('video');
+          var main = document.querySelector('.hero-img');
+          var start = function () { v.src = v.getAttribute('data-src'); v.removeAttribute('data-src'); };
+          var go = function () {
+            if (!('IntersectionObserver' in window)) return start();
+            var io = new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) { io.disconnect(); start(); } });
+            io.observe(v);
+          };
+          if (!main || main.complete) return go();
+          main.addEventListener('load', go, { once: true }); main.addEventListener('error', go, { once: true });
+        })();
+      </script>
     </section>` : '';
 
   const notes = p.description.trim();
@@ -507,15 +505,16 @@ module.exports = async (req, res) => {
     return res.end();
   }
 
-  let photos = [];
-  try { photos = await S.loadPhotos(p.id); } catch (e) { console.error(e); }
-  // Closest town, for photo labels and Google's hidden labels (rounded miles, no coordinates)
-  let near = null;
-  try { near = (await S.loadNearestTowns())[p.id] || null; } catch (e) { console.error(e); }
-  let facts = null;
-  try { facts = await S.loadFacts(p.id); } catch (e) { console.error(e); }
-  let explore = [];
-  try { explore = pickExplore(places, await S.loadAllPhotos(), p.id); } catch (e) { console.error(e); }
+  // All asked for at the same time, so the page is ready in the time of the slowest one. Each is a nice-to-have: if it fails, the page still shows.
+  const orElse = (promise, other) => promise.catch((e) => { console.error(e); return other; });
+  const [photos, towns, facts, allPhotos] = await Promise.all([
+    orElse(S.loadPhotos(p.id), []),
+    orElse(S.loadNearestTowns(), {}), // closest town, for photo labels and Google's hidden labels (rounded miles, no coordinates)
+    orElse(S.loadFacts(p.id), null),
+    orElse(S.loadAllPhotos(), null)
+  ]);
+  const near = towns[p.id] || null;
+  const explore = allPhotos ? pickExplore(places, allPhotos, p.id) : [];
 
   const label = S.catLabel(p.category);
   const title = `${p.name} – ${label} in Mark Twain National Forest | Local America`;
@@ -554,7 +553,8 @@ module.exports = async (req, res) => {
     placePage: true,
     bodyAttrs: ` data-place-id="${Number(p.id)}"`
   });
-  send(res, 200, html, 'public, max-age=0, s-maxage=300, stale-while-revalidate=60');
+  // After 5 minutes the next visitor still gets the saved copy at once while a fresh one is made (for up to an hour)
+  send(res, 200, html, 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600');
 };
 
 // For the checks run before merging

@@ -8,6 +8,7 @@
     "live": "cd .. && node --test \"tests/live/*.test.js\""
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.65.1",
+    "tailwindcss": "3.4.17"
   }
 }

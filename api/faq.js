@@ -1,6 +1,6 @@
 // FAQ page for Google and AI tools: localamerica.us/faq
 // Plain text, built on the server, so readers that don't run the app can read the price and how Local America works.
-// Wording approved by the owner Dec 19, 2026. Counts come from the database. No coordinates anywhere.
+// Wording approved by the owner Dec 19, 2026 (who it's for: Dec 25, 2026). Counts come from the database. No coordinates anywhere.
 const S = require('./_site');
 const P = require('./place')._shared;
 const { esc } = P;
@@ -20,7 +20,7 @@ function questions(counts) {
   const freeLine = counts ? `${counts.free} places are free and show their GPS to everyone.` : 'Some places are free and show their GPS to everyone.';
   const cost = `Browsing is free. ${freeLine} For the other places, you can unlock one place's GPS for ${PRICE}. It's a one-time payment with no subscription, and it never expires.`;
   return [
-    ['What is Local America?', 'Local America is an app of outdoor places on public land in the Missouri Ozarks: swimming holes, campsites, mud holes, trails, bluffs, scenic views and old homesites. It\'s built for locals who want somewhere close to go today, not for planning a big trip.'],
+    ['What is Local America?', 'Local America is an app of outdoor places on public land in the Missouri Ozarks: swimming holes, campsites, mud holes, trails, bluffs, scenic views and old homesites. It\'s built for people within about an hour of the forest who don\'t know what\'s out there.'],
     ['What area does it cover?', `The Mark Twain National Forest region of southern Missouri, with places near towns like ${townText}. More areas will be added over time.`,
       `The Mark Twain National Forest region of southern Missouri, with places near towns like ${townHtml}. More areas will be added over time.`],
     ['How many places are there?', howMany],

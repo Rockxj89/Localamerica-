@@ -12,7 +12,7 @@ const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'application/xml; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mp4': 'video/mp4', '.webp': 'image/webp'
+  '.xml': 'application/xml; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mp4': 'video/mp4', '.webp': 'image/webp', '.woff2': 'font/woff2'
 };
 
 // "/places/:slug" or "/:slug(camp|swimming)" -> a pattern with named parts
