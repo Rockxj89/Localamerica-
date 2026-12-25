@@ -380,13 +380,18 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
         <video class="h-full w-full object-contain" data-src="${esc(VIDEO_BASE + vfile)}#t=0.1" controls playsinline preload="metadata" aria-label="${esc(p.name)} video"></video>
       </div>
       <script>
-        // Loads the video only once it's close to the screen: some phones download most of it just to show the first frame
+        // The video waits for the main photo and until it's on the screen: some phones download most of it just to show the first frame
         (function () {
           var v = document.currentScript.parentNode.querySelector('video');
+          var main = document.querySelector('.hero-img');
           var start = function () { v.src = v.getAttribute('data-src'); v.removeAttribute('data-src'); };
-          if (!('IntersectionObserver' in window)) return start();
-          var io = new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) { io.disconnect(); start(); } }, { rootMargin: '300px' });
-          io.observe(v);
+          var go = function () {
+            if (!('IntersectionObserver' in window)) return start();
+            var io = new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) { io.disconnect(); start(); } });
+            io.observe(v);
+          };
+          if (!main || main.complete) return go();
+          main.addEventListener('load', go, { once: true }); main.addEventListener('error', go, { once: true });
         })();
       </script>
     </section>` : '';

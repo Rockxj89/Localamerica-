@@ -1971,10 +1971,15 @@ function videoCard(file, n, big) {
     </a>` : ''}
   </div>`;
 }
-// The still on a place page loads only once it's close to the screen: some phones download most of the video for it.
-const soon = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach((x) => { if (x.isIntersecting) { soon.unobserve(x.target); startVideo(x.target); } }), { rootMargin: '300px' }) : null;
+// The still on a place page waits for the main photo and until it's on the screen: some phones download most of the video for it.
+const soon = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach((x) => { if (x.isIntersecting) { soon.unobserve(x.target); startVideo(x.target); } })) : null;
 function startVideo(v) { if (v.dataset.src) { v.src = v.dataset.src; v.removeAttribute('data-src'); } }
-function watchVideos() { document.querySelectorAll('#view video[data-src]').forEach((v) => (soon ? soon.observe(v) : startVideo(v))); }
+function watchVideos() {
+  const main = document.querySelector('#view .hero-img');
+  const go = () => document.querySelectorAll('#view video[data-src]').forEach((v) => (soon ? soon.observe(v) : startVideo(v)));
+  if (!main || main.complete) return go();
+  main.addEventListener('load', go, { once: true }); main.addEventListener('error', go, { once: true });
+}
 const videoTile = (file, shape, solo, n) => `
   <button type="button" data-act="vv-open" data-f="${file}"${solo ? ' data-solo="1"' : ''} aria-label="Play video" class="lift press relative block ${shape} w-full min-w-0 overflow-hidden rounded-tile bg-black shadow-card">
     <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" data-src="${VIDEO_BASE}${file}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>

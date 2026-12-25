@@ -575,3 +575,17 @@ test('a stuck side script never leaves the placeholder over the Unlock button', 
   await expect(page.locator('#boot')).toHaveCount(0);
   noErrors(state);
 });
+
+for (const where of ['app', 'place page']) {
+  test(`a place's video loads once you get to it (${where})`, async ({ page, context, baseURL }) => {
+    const list = require('../../videos.json').filter((v) => v.place);
+    const p = places.find((x) => list.some((v) => v.place === x.id));
+    test.skip(!p, 'no place has a video');
+    const state = await guard(context, baseURL);
+    await page.goto(where === 'app' ? `/#/p/${p.id}` : `/places/${S.toSlug(p.name)}`);
+    const video = page.locator('#view video').first();
+    await video.scrollIntoViewIfNeeded();
+    await expect(video).toHaveAttribute('src', /\.mp4#t=0\.1$/);
+    noErrors(state);
+  });
+}
