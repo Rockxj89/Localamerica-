@@ -590,6 +590,26 @@ for (const where of ['app', 'place page']) {
   });
 }
 
+test('a place with several videos shows them all, and each one opens alone', async ({ page, context, baseURL }) => {
+  const list = require('../../videos.json');
+  const on = (id) => list.filter((v) => v.place === id || (v.also || []).includes(id)).sort((a, b) => (a.rank || 99) - (b.rank || 99));
+  const p = places.find((x) => on(x.id).length > 1);
+  test.skip(!p, 'no place has several videos');
+  const state = await guard(context, baseURL);
+  await page.goto(`/#/p/${p.id}`);
+  const tiles = page.locator('#view [data-act="vv-open"]');
+  await expect(tiles).toHaveCount(on(p.id).length);
+  expect(await tiles.evaluateAll((l) => l.map((x) => x.dataset.f))).toEqual(on(p.id).map((v) => v.file));
+  await tiles.nth(1).click();
+  await expect(page.locator('#vv')).toBeVisible();
+  await expect(page.locator('#vvNext')).toBeHidden();
+  await page.goto('/#/videos');
+  await expect(page.locator('#videoGrid')).toBeVisible();
+  while (await page.locator('[data-act="more-videos"]').count()) await page.locator('[data-act="more-videos"]').click();
+  await expect(page.locator('#videoGrid [data-act="vv-open"]')).toHaveCount(list.filter((v) => !v.pageOnly).length);
+  noErrors(state);
+});
+
 test('opening Home draws it once, so phones don\'t download every photo twice', async ({ page, context, baseURL }) => {
   const state = await guard(context, baseURL);
   await page.addInitScript(() => {

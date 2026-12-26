@@ -24,7 +24,7 @@ self.addEventListener('fetch', (event) => {
   if (url.hostname.endsWith('supabase.co')) return;
 
   // Videos from Cloudflare R2: straight from the network (players need range requests, never cache them)
-  if (url.hostname.endsWith('.r2.dev')) return;
+  if (url.hostname.endsWith('.r2.dev') || url.pathname.startsWith('/place-videos/')) return;
 
   // Resized photos from Vercel: the browser's own cache handles these
   if (url.pathname.startsWith('/_vercel/')) return;

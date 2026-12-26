@@ -1677,7 +1677,7 @@ function viewPlace(id) {
   const coords = gps ? `${Number(l.latitude).toFixed(5)}, ${Number(l.longitude).toFixed(5)}` : '';
   const busyHere = String(state.busy) === String(l.id);
   loadVideos();
-  const pvid = placeVideo(l.id);
+  const pvids = placeVideos(l.id);
   // A free place whose coordinates show openly, used as the "here's what you get" example
   const sample = state.locs.find((x) => x.name === 'Popular Location #2' && isFree(x) && hasCoords(x));
 
@@ -1729,8 +1729,9 @@ function viewPlace(id) {
       </div>
     </section>` : ''}
 
-    ${pvid ? `
-    <section>${videoTile(pvid, 'aspect-[16/10]', true)}</section>` : ''}
+    ${pvids.length === 1 ? `
+    <section>${videoTile(pvids[0], 'aspect-[16/10]', true)}</section>` : pvids.length ? `
+    <section class="grid grid-cols-2 gap-3" data-testid="place-videos">${pvids.map((f, i) => (i === 0 && pvids.length % 2 ? videoTile(f, 'col-span-2 aspect-[16/10]', true) : videoTile(f, 'aspect-[3/4]', true, 0, videoZoom(f, 3 / 4)))).join('')}</section>` : ''}
 
     ${quickFacts(l)}
 
@@ -1917,11 +1918,14 @@ function viewPrivacy() {
 // ================= VIDEOS (TikTok videos from @local_america, stored in Cloudflare R2, bucket "localamerica-videos") =================
 // The list lives in videos.json: [{ "file": "<filename in the bucket>", "place": <place id, optional> }, ...], newest first.
 // A video with a "place" shows on that place's page, and its full-screen player gets a place tag (pin, name, arrow, optional "area" line).
+// Optional: "also": [ids] shows it on those places' pages too; "rank" (1, 2, 3...) sets the order on a page with several videos;
+// "pageOnly": true keeps it off the Videos page; "site": true means the file is in this site's /place-videos/ folder, not in Cloudflare.
 const VIDEO_BATCH = 9; // 1 big + 8 two-across on the first screen; Show more adds 8
 const VIDEO_MORE = 8;
 // Videos are served from Cloudflare R2 (bucket localamerica-videos, public r2.dev address) since Nov 26, 2026; new videos go there too.
 const VIDEO_BASE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/';
-const vid = { list: null, place: {}, area: {}, band: {}, failed: false, shown: VIDEO_BATCH, loading: false };
+const vid = { list: null, rows: [], site: {}, place: {}, area: {}, band: {}, failed: false, shown: VIDEO_BATCH, loading: false };
+const videoUrl = (f) => (vid.site[f] ? '/place-videos/' : VIDEO_BASE) + f;
 const safeFile = (f) => typeof f === 'string' && /^[A-Za-z0-9_-]{5,80}\.mp4$/.test(f);
 function loadVideos() {
   if (vid.list || vid.loading || vid.failed) return;
@@ -1930,17 +1934,19 @@ function loadVideos() {
     .then((r) => r.ok ? r.json() : Promise.reject(new Error('videos ' + r.status)))
     .then((d) => {
       const rows = (Array.isArray(d) ? d : []).filter((v) => v && safeFile(v.file));
-      vid.list = rows.map((v) => v.file);
+      vid.rows = rows;
+      vid.list = rows.filter((v) => !v.pageOnly).map((v) => v.file);
+      vid.site = {}; rows.forEach((v) => { if (v.site === true) vid.site[v.file] = true; });
       vid.place = {}; vid.area = {}; vid.band = {};
       rows.forEach((v) => { if (typeof v.band === 'number' && v.band > 0.1 && v.band < 1) vid.band[v.file] = v.band; if (Number.isInteger(v.place) && v.place > 0) { vid.place[v.file] = v.place; if (typeof v.area === 'string' && v.area.trim()) vid.area[v.file] = v.area.trim().slice(0, 60); } });
     })
     .catch(() => { vid.failed = true; })
     .finally(() => { vid.loading = false; const pg = (location.hash.slice(1) || '/').split('/')[1]; if (pg === 'videos' || pg === 'p') render({ ifChanged: pg === 'p' }); });
 }
-// The video that belongs to a place (first one in the list), or null
-function placeVideo(id) {
-  if (!vid.list) return null;
-  return vid.list.find((f) => String(vid.place[f]) === String(id)) || null;
+// The videos on a place's page: its own plus any with the place in "also", by "rank", then in list order
+function placeVideos(id) {
+  return vid.rows.filter((v) => v.place === Number(id) || (Array.isArray(v.also) && v.also.includes(Number(id))))
+    .sort((a, b) => (a.rank || 99) - (b.rank || 99)).map((v) => v.file);
 }
 // Small tile: a still from the start of the video (the "#t=0.1" makes phones show that frame instead of black).
 // Tapping it opens the full-screen player.
@@ -1961,7 +1967,7 @@ function videoCard(file, n, big) {
   return `
   <div class="min-w-0${big ? ' col-span-2 md:col-span-3 lg:col-span-4' : ''}">
     <button type="button" data-act="vv-open" data-f="${file}" aria-label="${pl ? 'Play video: ' + esc(pl.name) : 'Play video'}" class="lift press relative block ${big ? 'aspect-[4/5] md:aspect-[16/9]' : 'aspect-[3/4]'} w-full min-w-0 overflow-hidden rounded-tile bg-black shadow-card">
-      <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" src="${VIDEO_BASE}${file}#t=0.1"${z > 1 ? ` style="transform: scale(${z.toFixed(2)});"` : ''} muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
+      <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" src="${videoUrl(file)}#t=0.1"${z > 1 ? ` style="transform: scale(${z.toFixed(2)});"` : ''} muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
       <span class="vplay${big ? ' vplay-lg' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>${isOwner && n ? `
       <span class="absolute left-2.5 top-2 text-lg font-bold text-white" style="text-shadow: 0 1px 3px rgba(0,0,0,.9);" aria-hidden="true">${n}</span>` : ''}
     </button>${pl ? `
@@ -1980,9 +1986,9 @@ function watchVideos() {
   if (!main || main.complete) return go();
   main.addEventListener('load', go, { once: true }); main.addEventListener('error', go, { once: true });
 }
-const videoTile = (file, shape, solo, n) => `
+const videoTile = (file, shape, solo, n, z) => `
   <button type="button" data-act="vv-open" data-f="${file}"${solo ? ' data-solo="1"' : ''} aria-label="Play video" class="lift press relative block ${shape} w-full min-w-0 overflow-hidden rounded-tile bg-black shadow-card">
-    <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" data-src="${VIDEO_BASE}${file}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
+    <video class="pointer-events-none absolute inset-0 h-full w-full object-cover" data-src="${videoUrl(file)}#t=0.1"${z > 1 ? ` style="transform: scale(${z.toFixed(2)});"` : ''} muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
     <span class="absolute inset-0 flex items-center justify-center">
       <span class="flex h-14 w-14 items-center justify-center rounded-full text-white" style="background: rgba(0,0,0,.55);">
         <svg viewBox="0 0 24 24" class="h-7 w-7" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
@@ -2014,7 +2020,7 @@ function vvLoad(file) {
   vvPlaceLink(file);
   const v = vv.cur;
   try { v.pause(); } catch (err) { /* fine */ }
-  v.src = VIDEO_BASE + file;
+  v.src = videoUrl(file);
   vvPlay(v);
 }
 // Puts both players back to the starting position (current one showing, spare one hidden)
@@ -2052,7 +2058,7 @@ function vvSlide(step) {
   inc.classList.remove('anim');
   inc.style.transform = `translateY(${step > 0 ? h : -h}px)`;
   inc.style.visibility = '';
-  inc.src = VIDEO_BASE + vid.list[vv.i];
+  inc.src = videoUrl(vid.list[vv.i]);
   vvPlaceLink(vid.list[vv.i]);
   vvPlay(inc);
   void inc.offsetWidth;

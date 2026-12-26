@@ -279,3 +279,24 @@ test('the FAQ page shows the price, counts and no coordinates', async () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('<a href="/faq">'), 'Home and About have no link to the FAQ');
 });
+
+test('a place can show several videos, in order, and page-only ones stay off the Videos page', async () => {
+  const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'videos.json'), 'utf8'));
+  for (const v of list) {
+    assert.match(v.file, /^[A-Za-z0-9_-]{5,80}\.mp4$/);
+    if (v.also) assert.ok(v.also.every(Number.isInteger), v.file + ': "also" must be place ids');
+    if (v.pageOnly) assert.ok(Number.isInteger(v.place), v.file + ' would show nowhere');
+    if (v.site) assert.ok(fs.existsSync(path.join(ROOT, 'place-videos', v.file)), v.file + ' is not in place-videos/');
+  }
+  const want = list.filter((v) => v.place === 194 || (v.also || []).includes(194)).sort((a, b) => (a.rank || 99) - (b.rank || 99)).map((v) => v.file);
+  assert.ok(want.length > 1, 'Trail #10 should have several videos');
+  ROWS.push({ id: 194, name: 'Trail #10', category: 'Unmarked trails', access: 'Paid', latitude: 36.77777, longitude: -91.77777, description: 'Two trails in one.' });
+  const fresh = () => { for (const f of ['place', '_site']) delete require.cache[path.join(ROOT, 'api', f + '.js')]; };
+  fresh(); // the pages keep the place list for a few minutes
+  try {
+    const r = await call('place', { s: 'trail-10' });
+    assert.equal(r.status, 200);
+    assert.deepEqual([...r.body.matchAll(/data-src="[^"]*\/([^/"]+\.mp4)#t=0\.1"/g)].map((m) => m[1]), want);
+    assert.ok(!r.body.includes('36.777') && !r.body.includes('91.777'), 'the paid GPS is on the page');
+  } finally { ROWS.pop(); fresh(); }
+});
