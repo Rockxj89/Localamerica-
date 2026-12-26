@@ -296,7 +296,7 @@ test('a place can show several videos, in order, and page-only ones stay off the
   try {
     const r = await call('place', { s: 'trail-10' });
     assert.equal(r.status, 200);
-    assert.deepEqual([...r.body.matchAll(/data-src="[^"]*\/([^/"]+\.mp4)#t=0\.1"/g)].map((m) => m[1]), want);
+    assert.deepEqual([...r.body.matchAll(/data-src="[^"]*\/([^/"]+\.mp4)#t=[\d.]+"/g)].map((m) => m[1]), want);
     assert.ok(!r.body.includes('36.777') && !r.body.includes('91.777'), 'the paid GPS is on the page');
   } finally { ROWS.pop(); fresh(); }
 });

@@ -19,7 +19,7 @@ function placeVideos(id) {
     } catch (e) { console.error(e); }
   }
   return videoRows.filter((v) => v.place === Number(id) || (Array.isArray(v.also) && v.also.includes(Number(id))))
-    .sort((a, b) => (a.rank || 99) - (b.rank || 99)).map((v) => (v.site === true ? '/place-videos/' : VIDEO_BASE) + v.file);
+    .sort((a, b) => (a.rank || 99) - (b.rank || 99)).map((v) => (v.site === true ? '/place-videos/' : VIDEO_BASE) + v.file + '#t=' + (typeof v.still === 'number' && v.still > 0 ? v.still : 0.1));
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -379,7 +379,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
     <section${vids.length > 1 ? ' data-testid="place-videos"' : ''}>
       <div class="grid grid-cols-2 gap-3">${vids.map((u, i) => `
         <div class="${wideVid(i) ? 'col-span-2 aspect-[16/10]' : 'aspect-[3/4]'} w-full overflow-hidden rounded-tile bg-black shadow-card">
-          <video class="h-full w-full object-contain" data-src="${esc(u)}#t=0.1" controls playsinline preload="metadata" aria-label="${esc(p.name)} video${vids.length > 1 ? ' ' + (i + 1) : ''}"></video>
+          <video class="h-full w-full object-contain" data-src="${esc(u)}" controls playsinline preload="metadata" aria-label="${esc(p.name)} video${vids.length > 1 ? ' ' + (i + 1) : ''}"></video>
         </div>`).join('')}
       </div>
       <script>
@@ -394,6 +394,8 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
             var io = new IntersectionObserver(function (l) { l.forEach(function (x) { if (x.isIntersecting) { io.unobserve(x.target); start(x.target); } }); });
             all.forEach(function (v) { io.observe(v); });
           };
+          // The picture can be a frame from later on; pressing play starts at the beginning
+          all.forEach(function (v) { v.addEventListener('play', function () { v.currentTime = 0; }, { once: true }); });
           all.forEach(function (v) { v.addEventListener('play', function () { all.forEach(function (o) { if (o !== v) o.pause(); }); }); });
           if (!main || main.complete) return go();
           main.addEventListener('load', go, { once: true }); main.addEventListener('error', go, { once: true });
