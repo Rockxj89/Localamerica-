@@ -14,7 +14,11 @@
   "file": "wheeling-5-jeep.mp4",
   "place": 151,
   "area": "Mark Twain National Forest",
-  "band": 0.31
+  "band": 0.31,
+  "also": [
+   194
+  ],
+  "rank": 1
  },
  {
   "file": "mud-hole-11-jeep.mp4",
@@ -56,7 +60,11 @@
   "file": "8283ce39f6e557c0195d08bb4ebdaab8.mp4"
  },
  {
-  "file": "97f9f7084e38ad9919f308b692dab8d8.mp4"
+  "file": "97f9f7084e38ad9919f308b692dab8d8.mp4",
+  "place": 194,
+  "area": "Mark Twain National Forest",
+  "rank": 3,
+  "still": 4.2
  },
  {
   "file": "ed209a2c52979ef96ea9ce20b5628af8.mp4"
@@ -74,7 +82,10 @@
   "file": "5031f18fd974d7870838801022944d8e.mp4"
  },
  {
-  "file": "34df33905c275c29c0afe3df3dd5614e.mp4"
+  "file": "34df33905c275c29c0afe3df3dd5614e.mp4",
+  "place": 194,
+  "area": "Mark Twain National Forest",
+  "rank": 2
  },
  {
   "file": "1560d9276f68b8adc5008fe0fdb70a82.mp4"
@@ -131,5 +142,13 @@
   "file": "aeaea27c76f6f5a052faff10ca3cadc1.mp4",
   "place": 61,
   "area": "Mark Twain National Forest"
+ },
+ {
+  "file": "trail-10-ledge-creek-dec25.mp4",
+  "place": 194,
+  "area": "Mark Twain National Forest",
+  "rank": 4,
+  "pageOnly": true,
+  "site": true
  }
 ]

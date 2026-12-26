@@ -5,21 +5,21 @@ const S = require('./_site');
 const fs = require('fs');
 const path = require('path');
 
-// Videos that belong to a place (videos.json, "place": <place id>). Read once per server start.
+// Videos on a place's page (videos.json): its own ("place") plus any with the place in "also", by "rank", then in list order.
+// "site": true means the file is in this site's /place-videos/ folder. Read once per server start.
 // Videos are served from Cloudflare R2 (bucket localamerica-videos, public r2.dev address) since Nov 26, 2026; new videos go there too.
 const VIDEO_BASE = 'https://pub-f39873f66a624c2eb2db5902308387b0.r2.dev/';
-let videoByPlace = null;
-function placeVideo(id) {
-  if (!videoByPlace) {
-    videoByPlace = {};
+let videoRows = null;
+function placeVideos(id) {
+  if (!videoRows) {
+    videoRows = [];
     try {
       const list = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'videos.json'), 'utf8'));
-      (Array.isArray(list) ? list : []).forEach((v) => {
-        if (v && Number.isInteger(v.place) && /^[A-Za-z0-9_-]{5,80}\.mp4$/.test(v.file || '') && !videoByPlace[v.place]) videoByPlace[v.place] = v.file;
-      });
+      videoRows = (Array.isArray(list) ? list : []).filter((v) => v && /^[A-Za-z0-9_-]{5,80}\.mp4$/.test(v.file || ''));
     } catch (e) { console.error(e); }
   }
-  return videoByPlace[id] || null;
+  return videoRows.filter((v) => v.place === Number(id) || (Array.isArray(v.also) && v.also.includes(Number(id))))
+    .sort((a, b) => (a.rank || 99) - (b.rank || 99)).map((v) => (v.site === true ? '/place-videos/' : VIDEO_BASE) + v.file + '#t=' + (typeof v.still === 'number' && v.still > 0 ? v.still : 0.1));
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -373,23 +373,30 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
       </div>
     </section>` : '';
 
-  const vfile = placeVideo(p.id);
-  const videoBox = vfile ? `
-    <section>
-      <div class="aspect-[16/10] w-full overflow-hidden rounded-tile bg-black shadow-card">
-        <video class="h-full w-full object-contain" data-src="${esc(VIDEO_BASE + vfile)}#t=0.1" controls playsinline preload="metadata" aria-label="${esc(p.name)} video"></video>
+  const vids = placeVideos(p.id);
+  const wideVid = (i) => i === 0 && vids.length % 2 === 1;
+  const videoBox = vids.length ? `
+    <section${vids.length > 1 ? ' data-testid="place-videos"' : ''}>
+      <div class="grid grid-cols-2 gap-3">${vids.map((u, i) => `
+        <div class="${wideVid(i) ? 'col-span-2 aspect-[16/10]' : 'aspect-[3/4]'} w-full overflow-hidden rounded-tile bg-black shadow-card">
+          <video class="h-full w-full object-contain" data-src="${esc(u)}" controls playsinline preload="metadata" aria-label="${esc(p.name)} video${vids.length > 1 ? ' ' + (i + 1) : ''}"></video>
+        </div>`).join('')}
       </div>
       <script>
-        // The video waits for the main photo and until it's on the screen: some phones download most of it just to show the first frame
+        // Each video waits for the main photo and until it's on the screen: some phones download most of it just to show the first frame.
+        // Starting one pauses the others.
         (function () {
-          var v = document.currentScript.parentNode.querySelector('video');
+          var all = [].slice.call(document.currentScript.parentNode.querySelectorAll('video'));
           var main = document.querySelector('.hero-img');
-          var start = function () { v.src = v.getAttribute('data-src'); v.removeAttribute('data-src'); };
+          var start = function (v) { v.src = v.getAttribute('data-src'); v.removeAttribute('data-src'); };
           var go = function () {
-            if (!('IntersectionObserver' in window)) return start();
-            var io = new IntersectionObserver(function (l) { if (l.some(function (x) { return x.isIntersecting; })) { io.disconnect(); start(); } });
-            io.observe(v);
+            if (!('IntersectionObserver' in window)) return all.forEach(start);
+            var io = new IntersectionObserver(function (l) { l.forEach(function (x) { if (x.isIntersecting) { io.unobserve(x.target); start(x.target); } }); });
+            all.forEach(function (v) { io.observe(v); });
           };
+          // The picture can be a frame from later on; pressing play starts at the beginning
+          all.forEach(function (v) { v.addEventListener('play', function () { v.currentTime = 0; }, { once: true }); });
+          all.forEach(function (v) { v.addEventListener('play', function () { all.forEach(function (o) { if (o !== v) o.pause(); }); }); });
           if (!main || main.complete) return go();
           main.addEventListener('load', go, { once: true }); main.addEventListener('error', go, { once: true });
         })();
