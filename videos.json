@@ -73,7 +73,11 @@
   "file": "4791aeb490324341ce8ce4b0316997f6.mp4"
  },
  {
-  "file": "89aee6e2c013ce8be1494b7873f3c045.mp4"
+  "file": "trail-10-ledge-creek-dec25.mp4",
+  "place": 194,
+  "area": "Mark Twain National Forest",
+  "rank": 4,
+  "site": true
  },
  {
   "file": "c974b13dabe889f705bccc68253ed6eb.mp4"
@@ -142,13 +146,5 @@
   "file": "aeaea27c76f6f5a052faff10ca3cadc1.mp4",
   "place": 61,
   "area": "Mark Twain National Forest"
- },
- {
-  "file": "trail-10-ledge-creek-dec25.mp4",
-  "place": 194,
-  "area": "Mark Twain National Forest",
-  "rank": 4,
-  "pageOnly": true,
-  "site": true
  }
 ]
