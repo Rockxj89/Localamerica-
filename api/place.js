@@ -225,12 +225,13 @@ ${placePage ? `  /* ---- Loading: photo-shaped placeholders (plain CSS, so they 
   .hero .hero-flag { z-index: -1; }
   .hero-shade { position: absolute; inset: 0; z-index: -1; }
   @media (min-width: 768px) { .hero .hero-flag { aspect-ratio: auto; height: 75%; } }
-  /* ---- Place page top: full-width photo with the waving flag faded over it (Dec 21, 2026) ---- */
+  /* ---- Place page top: full-width clean photo, no flag over it (Dec 27, 2026). A place with no photo shows the waving flag there instead ---- */
   #app.has-hero::before, #app.has-hero .page-flag { display: none; }
   .hero.place-hero { height: auto; min-height: clamp(450px, 70svh, 700px); padding-top: 11rem; }
   .place-hero .hero-flag { opacity: .6; }
   .hero.place-hero.no-photo { min-height: 0; padding-top: 12rem; }
   .place-hero .hero-shade { background: linear-gradient(to bottom, rgba(12,20,15,.4) 0%, rgba(12,20,15,.05) 30%, rgba(12,20,15,.3) 50%, rgba(12,20,15,.86) 76%, #0C140F 100%); }
+  .place-hero:not(.no-photo) .hero-shade { background: linear-gradient(to bottom, rgba(12,20,15,0) 0%, rgba(12,20,15,.05) 30%, rgba(12,20,15,.3) 50%, rgba(12,20,15,.86) 76%, #0C140F 100%); }
   .hero-open { position: absolute; inset: 0; z-index: 0; }
   .hero-text { position: relative; z-index: 1; width: 100%; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8), 0 2px 18px rgba(0,0,0,.6); }
   .hero-text a, .hero-text button, .hero-text .select-text { pointer-events: auto; }
@@ -433,7 +434,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
   <article class="space-y-8">
     <header class="hero place-hero${photos.length ? ' ph' : ' no-photo'}" data-testid="place-hero">
       ${photos.length ? `<img src="${esc(S.sizedUrl(photos[0], 1600))}" data-full="${esc(S.photoUrl(photos[0]))}" alt="${alt(0)}" class="hero-img" fetchpriority="high">` : ''}
-      <canvas class="hero-flag" data-flag aria-hidden="true"></canvas>
+      ${photos.length ? '' : `<canvas class="hero-flag" data-flag aria-hidden="true"></canvas>`}
       <div class="hero-shade" aria-hidden="true"></div>
       ${photos.length ? `<a href="${esc(S.photoUrl(photos[0]))}" target="_blank" rel="noopener" aria-label="Open photo 1 full size" class="hero-open"></a>` : ''}
       <div class="hero-text mx-auto max-w-3xl space-y-3 px-5 pb-2">

@@ -325,6 +325,23 @@ test('searching a town shows its page first, the towns around Springfield includ
   noErrors(state);
 });
 
+// Owner's rule since Dec 27, 2026: no flag over a location's picture (Home keeps its flag)
+test('no flag over the photo at the top of a place page', async ({ page, context, baseURL }) => {
+  const state = await guard(context, baseURL);
+  await page.goto(`/#/p/${paid.id}`);
+  const top = page.getByTestId('place-hero');
+  await expect(top.locator('.hero-img')).toHaveCount(1);
+  await expect(page.locator('canvas[data-flag]:visible')).toHaveCount(0);
+
+  await page.goto(`/places/${S.toSlug(paid.name)}`);
+  await expect(top.locator('.hero-img')).toHaveCount(1);
+  await expect(page.locator('canvas[data-flag]:visible')).toHaveCount(0);
+
+  await page.goto('/');
+  await expect(page.locator('.hero canvas[data-flag]')).toBeVisible();
+  noErrors(state);
+});
+
 // Examples are picked by their mark in the database, so the owner can switch any place without breaking this test
 for (const mark of ['stock', 'easy', '']) {
   const says = { stock: 'a stock 4WD can make it', easy: 'any vehicle, in green', '': 'not marked: the old line' }[mark];
