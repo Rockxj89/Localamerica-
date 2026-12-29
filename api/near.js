@@ -1,6 +1,6 @@
 // Town pages for Google: localamerica.us/near/ava
 // The 3 closest places of each type within the town's reach (35 estimated driving miles, farther for the towns that are farther from the forest;
-// see TOWNS and ROAD_FACTOR in _site.js), closest types first.
+// see TOWNS and ROAD_FACTOR in _site.js), closest types first (4x4 types first in winter).
 // Built fresh from the database (cached), so new places show up by themselves.
 // SAFETY: no coordinates on these pages at all; distances are rounded to the nearest 5 miles
 // (see roundMiles in _site.js). Photos and names only, same as the free part of a place page.
@@ -10,7 +10,7 @@ const { esc, icon } = P;
 
 function tile(p, miles, town, photo) {
   const road = P.roadInfo(p);
-  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paid'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
+  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paid'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : `GPS ${P.PRICE}`}</span></span>`;
   const roadLabel = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${road.tone}">${icon(road.icon, 'ico-sm')}<span>${road.label}</span></span>`;
   return `
   <article class="lift flex min-w-0 flex-col overflow-hidden rounded-tile bg-raised shadow-card">
@@ -28,8 +28,14 @@ function tile(p, miles, town, photo) {
   </article>`;
 }
 
-// Groups: [{ category, items: [{ place, miles }] }], closest group first
-function buildGroups(places, miles, reach = S.NEAR_MILES) {
+// In winter (November through March, Central time) the 4x4 types come first on town pages; the rest of the year it's
+// closest first. Attention follows the season (owner's rule).
+const FOUR_BY_FOUR = ['wheeling', 'mud', 'unmarked', 'dead-ends'];
+const isWinter = (d = new Date()) => [11, 12, 1, 2, 3].includes(Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'numeric' }).format(d)));
+
+// Groups: [{ category, items: [{ place, miles }] }], closest group first (in winter: Wheeling, then the other 4x4 types, then the rest)
+function buildGroups(places, miles, reach = S.NEAR_MILES, winter = false) {
+  const rank = (g) => { const i = winter ? FOUR_BY_FOUR.indexOf(S.typeSlug(g.category)) : -1; return i < 0 ? FOUR_BY_FOUR.length : i; };
   const byCat = {};
   places.forEach((p) => {
     const m = miles[p.id];
@@ -40,7 +46,7 @@ function buildGroups(places, miles, reach = S.NEAR_MILES) {
     list.sort((a, b) => a.raw - b.raw || a.place.name.localeCompare(b.place.name));
     const items = list.slice(0, S.PER_TYPE).map((x) => ({ place: x.place, miles: S.roundMiles(x.raw) }));
     return { category, items, closest: list[0].raw };
-  }).sort((a, b) => a.closest - b.closest || a.category.localeCompare(b.category));
+  }).sort((a, b) => rank(a) - rank(b) || a.closest - b.closest || a.category.localeCompare(b.category));
 }
 
 function townBody(town, groups, photos, typeLinks = {}) {
@@ -205,7 +211,7 @@ module.exports = async (req, res) => {
   if (wantType) return typePage(res, town, wantType, types, photos, plain);
 
   const typeLinks = Object.fromEntries(types.map((g) => [g.slug, `/near/${town.slug}/${g.slug}`]));
-  const groups = buildGroups(places, dist[town.slug] || {}, town.reach);
+  const groups = buildGroups(places, dist[town.slug] || {}, town.reach, isWinter());
   const canonical = `${S.SITE}/near/${town.slug}`;
   const firstPhoto = groups.map((g) => (photos[g.items[0].place.id] || [])[0]).find(Boolean);
   const title = `Places near ${town.name}, Missouri | Local America`;
@@ -238,4 +244,4 @@ module.exports = async (req, res) => {
   send(res, 200, html, 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
 };
 
-module.exports._test = { buildGroups, townBody, typeBody, townsBody };
+module.exports._test = { buildGroups, isWinter, townBody, typeBody, townsBody };

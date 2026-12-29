@@ -29,8 +29,8 @@ function questions(counts) {
     ['What if I get a new phone or clear my browser?', 'The unlock stays in the browser you paid in. If you switch phones or clear your browser data, it doesn\'t carry over. Because the GPS shows right away, all sales are final.'],
     ['I opened Local America from Facebook or Instagram. Anything I should know?', 'Open the page in your phone\'s regular browser before you buy, so your unlock stays on your phone.'],
     ['Is every place on public land?', 'Yes. Every place in Local America is on public land. Conditions, closures and access can change, so check current rules before you go.'],
-    ['How do I find places near me?', 'Tap Near me in the app to see the 5 closest places. You can also browse by town or by place type.',
-      `Tap Near me in the ${link('/', 'app')} to see the 5 closest places. You can also browse ${link('/near', 'by town')} or by place type.`],
+    ['How do I find places near me?', 'Pick a place type, like Wheeling, then tap Near me to see the 5 closest. You can also browse by town.',
+      `Pick a ${link('/', 'place type')}, like ${link('/wheeling', 'Wheeling')}, then tap Near me to see the 5 closest. You can also browse ${link('/near', 'by town')}.`],
     ['How do I contact you or suggest a spot?', `Email ${EMAIL} or message Local America on Facebook.`,
       `Email ${link('mailto:' + EMAIL, EMAIL)} or message Local America ${link(FACEBOOK, 'on Facebook')}.`]
   ].map(([q, text, html]) => ({ q, text, html: html || esc(text) }));

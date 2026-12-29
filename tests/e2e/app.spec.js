@@ -108,7 +108,7 @@ test('a paid place shows no GPS, only the $4.99 unlock', async ({ page, context,
   await expect(page.locator('h1', { hasText: paid.name })).toBeVisible();
   await expect(page.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` })).toBeVisible();
   await expect(page.getByText('Secure checkout by Stripe')).toBeVisible();
-  await expect(page.getByText('Paid access').first()).toBeVisible();
+  await expect(page.getByTestId('place-hero').getByText(`GPS ${S.PRICE}`, { exact: true })).toBeVisible();
   expect(await strayCount(page), 'GPS-looking numbers that are not a free place').toBe(0);
   noErrors(state);
 });
@@ -133,6 +133,7 @@ test('after paying, the GPS shows, stays after a reload, and only in that browse
   const page = await buyer.newPage();
   // Stripe sends the buyer back here after paying
   await page.goto(`/?checkout=success&session_id=${state.sessionId}#/p/${paid.id}`);
+  await expect(page.getByTestId('place-hero').getByText('GPS unlocked', { exact: true })).toBeVisible();
   await expect(page.getByText('Payment confirmed.')).toBeVisible();
   await expect(page.getByText(gpsText(FAKE_GPS)).first()).toBeVisible();
   const t = await token(page);
@@ -360,11 +361,13 @@ for (const mark of ['stock', 'easy', '']) {
     await expect(page.getByText(S.STOCK_LINE)).toHaveCount(mark === 'stock' ? 1 : 0);
     await expect(page.getByText(S.EASY_LINE)).toHaveCount(mark === 'easy' ? 1 : 0);
     if (mark) await expect(page.getByText(line)).toBeVisible();
+    await expect(page.getByTestId('top-road-line')).toHaveText(mark ? [S.TOP_LINE[mark]] : []);
     await expect(page.getByText('Road not verified.')).toHaveCount(mark === '' ? 1 : 0);
 
     await page.goto(`/places/${S.toSlug(p.name)}`);
     await expect(page.getByTestId('place-hero').getByText(label)).toBeVisible();
     await expect(page.getByTestId('road-line')).toContainText(line);
+    await expect(page.getByTestId('top-road-line')).toHaveText(mark ? [S.TOP_LINE[mark]] : []);
     noErrors(state);
   });
 }

@@ -160,6 +160,25 @@ test('town + type pages: only with 2 or more in range, closest first, no coordin
   assert.equal(missing.status, 404);
 });
 
+test('town pages: 4x4 types first in winter, closest first the rest of the year', () => {
+  const near = require(path.join(ROOT, 'api', 'near.js'))._test;
+  const places = ['Swimming holes', 'Mud holes/trails', 'Wheeling'].map((category, i) => ({ id: i + 1, name: 'P' + i, slug: 'p' + i, category, free: false }));
+  const order = (winter) => near.buildGroups(places, { 1: 5, 2: 10, 3: 20 }, 35, winter).map((g) => g.items[0].place.id);
+  assert.deepEqual(order(true), [3, 2, 1]);
+  assert.deepEqual(order(false), [1, 2, 3]);
+  assert.equal(near.isWinter(new Date('2026-12-29T18:00:00Z')), true);
+  assert.equal(near.isWinter(new Date('2027-04-01T03:00:00Z')), true, 'still March 31 in Missouri');
+  assert.equal(near.isWinter(new Date('2027-07-01T18:00:00Z')), false);
+});
+
+test('town, towns list and FAQ pages have the bottom menu, and nothing says "Paid access"', async () => {
+  for (const r of [await call('near', { t: 'ava' }), await call('near', {}), await call('faq', {}), await call('place', { s: 'campsite-8' })]) {
+    assert.equal(r.body.split('class="bottom-nav ').length, 2, 'the bottom menu is missing or doubled');
+    assert.ok(!r.body.includes('Paid access'), 'the old label is back');
+  }
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').includes("'Paid access'"), 'the app has the old label');
+});
+
 test('the towns farther from the forest look farther out than the others, and every list of towns matches', async () => {
   const site = require(path.join(ROOT, 'api', '_site.js'));
   const reach = Object.fromEntries(site.TOWNS.map((t) => [t.name, t.reach]));
