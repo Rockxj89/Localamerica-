@@ -254,7 +254,7 @@
   })();
 </script>
 <!-- The look: Tailwind, already built (tools/build-css). Never edit la.css by hand; after changing any class, run "node tools/build-css/build.js" -->
-<link rel="stylesheet" href="/la.css?v=e99c198072">
+<link rel="stylesheet" href="/la.css?v=640e7e8ebb">
 <script src="/vendor/supabase-js-2.45.4.js"></script>
 <!-- Plain links for readers that don't run the app (some AI tools). The app itself never shows this.
      api/category.js swaps the part between the LINKS markers for that place type's own place links. -->
@@ -556,6 +556,8 @@ const roadInfo = (l) => (roadFact(l) === 'easy' ? ROAD.easy : ROAD[ROAD_BY_CATEG
 const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
 // Paid places any vehicle can make (green "Easy access") say so there too, in the owner's words (Dec 25, 2026)
 const EASY_LINE = 'On public land, and any vehicle can make it. Roads change with the weather, so check conditions before you go.';
+// The short version by the top Unlock button (Dec 29, 2026), from the same marks. Not marked = nothing.
+const TOP_LINE = { stock: 'Public land. A stock 4WD can make it.', easy: 'Public land. Any vehicle can make it.' };
 const roadLine = (l) => (isFree(l) ? '' : ({ stock: STOCK_LINE, easy: EASY_LINE })[roadFact(l)] || '');
 
 // Friendly place-type names and short links (same as the Glide guide: /camp, /swimming, ...)
@@ -1129,11 +1131,12 @@ const btnTertiary = `${btnBase} h-11 gap-2 px-5 bg-white/[.08] text-primary ring
 
 const eyebrow = (text) => `<p class="mb-3 t-xs font-semibold uppercase tracking-[0.12em] text-secondary">${esc(text)}</p>`;
 
-// Access label: colored words only, no highlighted pill. Free = blue, Paid = black.
+// Access label: colored words only, no highlighted pill. Free = blue, Paid = tan with the price (owner, Dec 29, 2026:
+// "Paid access" read like a fee to get onto the land). Already unlocked on this phone = says so.
 function accessBadge(l, compact = false) {
   const free = isFree(l);
   const sz = compact ? 'text-xs font-semibold leading-tight' : 'whitespace-nowrap t-xs font-semibold';
-  return `<span class="inline-flex w-fit max-w-full items-center gap-1 ${sz} ${free ? 'text-freeblue' : 'text-paid'}">${icon(free ? 'unlock' : 'lock', 'ico-xs')}<span class="${compact ? '' : 'truncate'}">${free ? 'Free access' : 'Paid access'}</span></span>`;
+  return `<span class="inline-flex w-fit max-w-full items-center gap-1 ${sz} ${free ? 'text-freeblue' : 'text-paid'}">${icon(free ? 'unlock' : 'lock', 'ico-xs')}<span class="${compact ? '' : 'truncate'}">${free ? 'Free access' : hasCoords(l) ? 'GPS unlocked' : `GPS ${CFG.UNLOCK_PRICE}`}</span></span>`;
 }
 
 // Road label: colored words only, no highlighted pill.
@@ -1527,8 +1530,8 @@ function viewHome() {
           <image href="${esc(CFG.LOGO_URL)}" x="0" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMid meet" filter="url(#logo-bg-off)"/>
         </svg>
         <h1 class="mt-1 font-display text-[clamp(2.9rem,2rem+5.5vw,5.75rem)] font-bold leading-[.95] tracking-[-0.035em] text-[#F7F2E7]">The Ozarks</h1>
-        <p class="mt-3 max-w-md t-sm text-[#E9E3D4]/85">All locations are situated on public land and are fully accessible to the general public.</p>
-        <p class="mt-4 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-[#D9C397] tabular-nums"><span class="h-px w-6 bg-[#D9C397]/60"></span>${total} ${total === 1 ? 'field record' : 'field records'}<span class="h-px w-6 bg-[#D9C397]/60"></span></p>
+        <p class="mt-3 max-w-md t-sm text-[#E9E3D4]/85">Places to wheel, camp, swim and explore, all on public land. Some are free. For the rest, the exact GPS is ${CFG.UNLOCK_PRICE} each.</p>
+        <p class="mt-4 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-[#D9C397] tabular-nums"><span class="h-px w-6 bg-[#D9C397]/60"></span>${total} ${total === 1 ? 'place' : 'places'}<span class="h-px w-6 bg-[#D9C397]/60"></span></p>
       </div>
     </section>
 
@@ -1695,6 +1698,7 @@ function viewPlace(id) {
         ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coords}</span></span></div>` : `
         <div class="space-y-3" data-testid="top-unlock">
           <span class="flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
+          ${TOP_LINE[roadFact(l)] ? `<p class="t-sm text-secondary" data-testid="top-road-line">${TOP_LINE[roadFact(l)]}</p>` : ''}
           <button type="button" data-act="unlock" data-id="${l.id}" class="${btnPrimaryHero}" ${state.busy ? 'disabled' : ''}>${busyHere ? 'Opening…' : `Unlock for ${CFG.UNLOCK_PRICE}`}</button>
         </div>`}
       </div>
@@ -1788,7 +1792,7 @@ function viewAbout() {
   const n = state.locs.length, m = state.cats.length;
   const principles = [
     ['Coordinates by access', `Free locations show GPS publicly. Unlock one paid location’s GPS for ${CFG.UNLOCK_PRICE}, a one-time payment with no subscription that never expires. No account needed. Your purchase is saved on this device.`],
-    ['Field notes', 'Descriptions preserve the practical observations attached to each location.'],
+    ['Field notes', 'Short notes on what each place is like.'],
     ['Explore responsibly', 'Use the app as a starting point and prepare for changing trail and road conditions.']
   ];
   const h2 = 'font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary';
@@ -1817,8 +1821,7 @@ function viewAbout() {
     </section>
     <section class="space-y-3">
       <h2 class="${h2}">What is included</h2>
-      <p class="t-sm text-secondary">Local America currently includes ${n} ${n === 1 ? 'record' : 'records'} grouped into ${m} place ${m === 1 ? 'type' : 'types'}. Each record retains its original field-log status and may link to a folder of photos.</p>
-      <p class="t-sm text-secondary">The source data is maintained separately from this browsing experience, so this starting point can keep growing as more field records are reviewed.</p>
+      <p class="t-sm text-secondary">${n} ${n === 1 ? 'place' : 'places'} in ${m} place ${m === 1 ? 'type' : 'types'}, with photos and field notes. New ones are added as they’re scouted.</p>
     </section>
     <section id="contact" class="space-y-3">
       <h2 class="${h2}">Contact</h2>

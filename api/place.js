@@ -62,6 +62,8 @@ const roadInfo = (p) => (p.road === 'easy' ? ROAD.easy : ROAD[ROAD_BY_CATEGORY[p
 const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
 // Paid places any vehicle can make (green "Easy access"): the owner's words too (Dec 25, 2026)
 const EASY_LINE = 'On public land, and any vehicle can make it. Roads change with the weather, so check conditions before you go.';
+// The short version by the top Unlock button (Dec 29, 2026). Same as the app. Not marked = nothing.
+const TOP_LINE = { stock: 'Public land. A stock 4WD can make it.', easy: 'Public land. Any vehicle can make it.' };
 const roadLine = (p) => (!p.free && ({ stock: STOCK_LINE, easy: EASY_LINE })[p.road]) || roadInfo(p).detail;
 
 const btnBase = 'press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none';
@@ -82,7 +84,7 @@ function shortText(text, len) {
 // The look: Tailwind, already built (tools/build-css). At the end of the head on most pages (it has to come after the
 // page's own styles, as it always did); on place pages it comes right after the
 // placeholder below, so a slow connection sees a photo-shaped placeholder instead of a blank screen.
-const TAILWIND = '<link rel="stylesheet" href="/la.css?v=e99c198072">\n';
+const TAILWIND = '<link rel="stylesheet" href="/la.css?v=640e7e8ebb">\n';
 const BOOT = `<div id="boot" class="flag-bg" aria-hidden="true"><div>
   <div class="sk-hero sk-hero-place ph"><span class="sk ph" style="width:55%;height:1rem"></span><span class="sk ph" style="width:70%;height:2.6rem"></span><span class="sk ph" style="width:40%;height:1.1rem"></span><span class="sk ph" style="width:100%;height:3.5rem"></span></div>
 </div></div>
@@ -101,7 +103,7 @@ const BOOT = `<div id="boot" class="flag-bg" aria-hidden="true"><div>
 </script>
 `;
 
-// Bottom menu on place pages: the same one the app shows on phones
+// Bottom menu on every page built here (place, town and FAQ pages; all of them since Dec 29, 2026): the same one the app shows on phones
 function bottomNav() {
   const link = (href, ic, label) => `<a href="${href}" class="press flex-1 flex flex-col items-center gap-0.5 rounded-full px-2 py-1.5 text-xs font-semibold text-secondary">${icon(ic)}${label}</a>`;
   return `<nav class="bottom-nav md:hidden fixed left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#121D16]/80 p-1.5 shadow-float backdrop-blur-xl backdrop-saturate-150 w-[23rem] max-w-[calc(100%-16px)]" aria-label="Main menu"
@@ -270,7 +272,7 @@ ${placePage ? BOOT + TAILWIND : ''}
     </svg>
   </a>
 
-  <main id="view" class="relative z-10 mx-auto max-w-3xl px-5 ${placePage ? 'pb-36 md:pb-16' : 'pb-16'}">
+  <main id="view" class="relative z-10 mx-auto max-w-3xl px-5 pb-36 md:pb-16">
   ${body}
   ${signup === undefined ? '' : S.signupForm(signup)}
   <footer class="mt-10 space-y-3 border-t border-white/10 pt-6 t-sm text-secondary">
@@ -283,11 +285,11 @@ ${placePage ? BOOT + TAILWIND : ''}
     </div>
   </footer>
   </main>
-  ${placePage ? bottomNav() : ''}
+  ${bottomNav()}
 </div>
 ${placePage ? '<script>window.laBootDone();</script>' : ''}
 
-<div id="toast" class="hidden fixed ${placePage ? 'bottom-24' : 'bottom-8'} inset-x-0 z-[60] flex justify-center pointer-events-none">
+<div id="toast" class="hidden fixed bottom-24 inset-x-0 z-[60] flex justify-center pointer-events-none">
   <div class="bg-primary text-white text-base rounded-full px-5 py-2.5 shadow-float"></div>
 </div>
 
@@ -327,7 +329,7 @@ function exploreBox(picks) {
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
             <h3 class="absolute inset-x-0 bottom-0 line-clamp-2 p-3 font-display text-lg font-semibold leading-tight tracking-[-0.01em] text-white">${esc(x.name)}</h3>
           </div>
-          <div class="p-3"><span class="inline-flex items-center gap-1 text-[13px] font-semibold leading-tight ${x.free ? 'text-freeblue' : 'text-paid'}">${icon(x.free ? 'unlock' : 'lock', 'ico-xs')}<span>${x.free ? 'Free access' : 'Paid access'}</span></span></div>
+          <div class="p-3"><span class="inline-flex items-center gap-1 text-[13px] font-semibold leading-tight ${x.free ? 'text-freeblue' : 'text-paid'}">${icon(x.free ? 'unlock' : 'lock', 'ico-xs')}<span>${x.free ? 'Free access' : `GPS ${PRICE}`}</span></span></div>
         </a>`).join('')}
       </div>
       <a href="/" class="${btnSecondary} mt-4 w-full">Explore more ${icon('arrow', 'ico-sm')}</a>
@@ -361,7 +363,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
   const label = S.catLabel(p.category);
   const gps = hasGps(p);
 
-  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paid'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : 'Paid access'}</span></span>`;
+  const access = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${p.free ? 'text-freeblue' : 'text-paid'}">${icon(p.free ? 'unlock' : 'lock', 'ico-xs')}<span>${p.free ? 'Free access' : `GPS ${PRICE}`}</span></span>`;
   const roadLabel = `<span class="inline-flex items-center gap-1 whitespace-nowrap t-xs font-semibold ${road.tone}">${icon(road.icon, 'ico-sm')}<span>${road.label}</span></span>`;
 
   // The first photo is the full-width top of the page; the rest follow here
@@ -443,6 +445,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
         ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>` : `
         <div class="space-y-3" data-testid="top-unlock">
           <span class="flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
+          ${TOP_LINE[p.road] ? `<p class="t-sm text-secondary" data-testid="top-road-line">${TOP_LINE[p.road]}</p>` : ''}
           <button type="button" data-act="unlock" class="${btnPrimaryHero}">Unlock for ${PRICE}</button>
         </div>`}
       </div>
@@ -568,4 +571,4 @@ module.exports = async (req, res) => {
 // For the checks run before merging
 module.exports._test = { frame, placeBody, hasGps };
 // Shared with the town pages (/near/ava)
-module.exports._shared = { frame, esc, icon, roadInfo, LOGO };
+module.exports._shared = { frame, esc, icon, roadInfo, LOGO, PRICE };
