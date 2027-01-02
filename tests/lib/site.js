@@ -14,8 +14,8 @@ const NEAR_COUNT = 5;
 // Paid places a stock 4WD can make say so, in the owner's words (Dec 22, 2026)
 const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
 // Paid places any vehicle can make say so too (Dec 25, 2026)
-// The short version by the top Unlock button (Dec 29, 2026)
-const TOP_LINE = { stock: 'Public land. A stock 4WD can make it.', easy: 'Public land. Any vehicle can make it.' };
+// The one-line version at the top of a locked paid place (Jan 2027), from the same road marks. '' = not marked.
+const TOP_LINE = { stock: 'Rough roads. A stock 4WD can make it.', easy: 'Easy access. Any vehicle can make it.', '': 'Rough roads likely. High clearance or 4WD recommended.' };
 const EASY_LINE = 'On public land, and any vehicle can make it. Roads change with the weather, so check conditions before you go.';
 const PRICE = '$4.99';
 

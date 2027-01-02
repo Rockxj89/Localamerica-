@@ -28,6 +28,8 @@ const LOGO = '/Notes_261110_202947_da0.jpg';
 
 // Icons (same drawings as the app)
 const ICON_PATHS = {
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   house: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
@@ -62,8 +64,6 @@ const roadInfo = (p) => (p.road === 'easy' ? ROAD.easy : ROAD[ROAD_BY_CATEGORY[p
 const STOCK_LINE = 'On public land, and a stock 4WD can make it. Roads change with the weather, so check conditions before you go.';
 // Paid places any vehicle can make (green "Easy access"): the owner's words too (Dec 25, 2026)
 const EASY_LINE = 'On public land, and any vehicle can make it. Roads change with the weather, so check conditions before you go.';
-// The short version by the top Unlock button (Dec 29, 2026). Same as the app. Not marked = nothing.
-const TOP_LINE = { stock: 'Public land. A stock 4WD can make it.', easy: 'Public land. Any vehicle can make it.' };
 const roadLine = (p) => (!p.free && ({ stock: STOCK_LINE, easy: EASY_LINE })[p.road]) || roadInfo(p).detail;
 
 const btnBase = 'press cursor-pointer inline-flex items-center justify-center whitespace-nowrap rounded-full text-base font-semibold shrink-0 transition disabled:opacity-50 disabled:pointer-events-none';
@@ -84,7 +84,7 @@ function shortText(text, len) {
 // The look: Tailwind, already built (tools/build-css). At the end of the head on most pages (it has to come after the
 // page's own styles, as it always did); on place pages it comes right after the
 // placeholder below, so a slow connection sees a photo-shaped placeholder instead of a blank screen.
-const TAILWIND = '<link rel="stylesheet" href="/la.css?v=640e7e8ebb">\n';
+const TAILWIND = '<link rel="stylesheet" href="/la.css?v=7bc97145f0">\n';
 const BOOT = `<div id="boot" class="flag-bg" aria-hidden="true"><div>
   <div class="sk-hero sk-hero-place ph"><span class="sk ph" style="width:55%;height:1rem"></span><span class="sk ph" style="width:70%;height:2.6rem"></span><span class="sk ph" style="width:40%;height:1.1rem"></span><span class="sk ph" style="width:100%;height:3.5rem"></span></div>
 </div></div>
@@ -118,7 +118,7 @@ function bottomNav() {
 }
 
 // ---------- the page frame (head, flag background, logo, footer) ----------
-function frame({ title, description, canonical, image, jsonLd, body, bodyAttrs = '', robots = 'index, follow', signup, placePage = false }) {
+function frame({ title, description, canonical, image, jsonLd, body, bodyAttrs = '', robots = 'index, follow', signup, placePage = false, forSale = false }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -235,6 +235,14 @@ ${placePage ? `  /* ---- Loading: photo-shaped placeholders (plain CSS, so they 
   .place-hero .hero-shade { background: linear-gradient(to bottom, rgba(12,20,15,.4) 0%, rgba(12,20,15,.05) 30%, rgba(12,20,15,.3) 50%, rgba(12,20,15,.86) 76%, #0C140F 100%); }
   .place-hero:not(.no-photo) .hero-shade { background: linear-gradient(to bottom, rgba(12,20,15,0) 0%, rgba(12,20,15,.05) 30%, rgba(12,20,15,.3) 50%, rgba(12,20,15,.86) 76%, #0C140F 100%); }
   .hero-open { position: absolute; inset: 0; z-index: 0; }
+  /* ---- Paid place, still locked (Jan 2027): the picture stays clear up top, and the words sit under it, not over it ---- */
+  .hero.place-hero.paid-hero:not(.no-photo) { --pic: clamp(200px, 34svh, 380px); min-height: 0; padding-top: var(--pic); background: none; animation: none; }
+  .paid-hero:not(.no-photo) .hero-img { bottom: auto; height: calc(var(--pic) + 5rem); transform-origin: 50% 100%; background: #16211A; }
+  .paid-hero:not(.no-photo) .hero-shade { bottom: auto; height: calc(var(--pic) + 5rem + 1px); background: linear-gradient(to bottom, rgba(12,20,15,0) 0%, rgba(12,20,15,0) 52%, rgba(12,20,15,.62) 76%, #0C140F 98%); }
+  .paid-hero:not(.no-photo) .hero-open { bottom: auto; height: var(--pic); }
+  /* The logo moves to the corner so it doesn't sit on top of the thing in the picture */
+  #app.for-sale .mini-logo { left: .75rem; transform: none; width: 92px; height: 92px; }
+  #app.for-sale .mini-logo.press:active { transform: scale(.96); }
   .hero-text { position: relative; z-index: 1; width: 100%; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.8), 0 2px 18px rgba(0,0,0,.6); }
   .hero-text a, .hero-text button, .hero-text .select-text { pointer-events: auto; }
   .hero-text button { text-shadow: none; }
@@ -259,7 +267,7 @@ ${placePage ? '' : TAILWIND}${jsonLd ? `<script type="application/ld+json">${JSO
 </head>
 <body class="font-sans"${bodyAttrs}>
 ${placePage ? BOOT + TAILWIND : ''}
-<div id="app" class="flag-bg big-text${placePage ? ' has-hero' : ''}">
+<div id="app" class="flag-bg big-text${placePage ? ' has-hero' : ''}${forSale ? ' for-sale' : ''}">
   <canvas class="page-flag" data-flag aria-hidden="true"></canvas>
   <a href="/" class="mini-logo press" aria-label="Local America home">
     <svg viewBox="100 100 800 800" aria-hidden="true">
@@ -358,6 +366,124 @@ function quickFacts(p, f) {
     </section>`;
 }
 
+// Plain words for what a paid place is, for someone who has never heard of it
+const KIND = {
+  'Established campsites': 'Campsite', 'Forgotten grounds': 'Old ruins', 'Frog ponds': 'Frog pond', 'Hiking Trails': 'Hiking trail',
+  'Long Shot Fields': 'Long-range shooting field', 'Mud holes/trails': 'Mud hole', 'Rappelling bluffs': 'Rappelling bluff',
+  'Scenic views': 'Scenic view', 'Swimming holes': 'Swimming hole', 'Unmarked trails': 'Unmarked trail', 'Water crossings': 'Water crossing', 'Wheeling': 'Wheeling spot'
+};
+// How you get in, in one line under the description. Same road marks as everywhere else.
+const GETTING_IN = {
+  stock: ['Rough roads.', 'A stock 4WD can make it.'], easy: ['Easy access.', 'Any vehicle can make it.'],
+  walk: ['Walk-in only.', 'No vehicle access.'], rough: ['Rough roads likely.', 'High clearance or 4WD recommended.']
+};
+// The top of the page shows the whole write-up when it's short; a long one is cut at a sentence and the rest goes lower down
+function topNotes(text) {
+  const t = String(text || '').trim();
+  if (t.length <= 220) return { top: t, rest: false };
+  const cut = t.slice(0, 200), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return { top: end > 60 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…', rest: true };
+}
+// A paid place that's still locked, written for someone who just tapped an ad and has never heard of Local America:
+// what it is, that it's public land, how you get in and what $4.99 buys, all before any scrolling.
+// Never coordinates, road names or directions: only the closest town. Same page as lockedPlace in index.html.
+function lockedPlace(p, photos, sample, near, explore, f, parts) {
+  const road = roadInfo(p);
+  const kind = KIND[p.category] || S.catLabel(p.category);
+  const near_town = (f && f.near_town) || (near && near.town) || '';
+  const label = S.catLabel(p.category);
+  const notes = topNotes(p.description);
+  const into = GETTING_IN[road === ROAD.walk ? 'walk' : road === ROAD.easy ? 'easy' : p.road === 'stock' ? 'stock' : 'rough'];
+  const roadHead = road.label;
+  const cell = f && CELL_FACT[f.cell], sky = f && SKY_FACT[f.sky];
+  const row = (ic, tone, head, text, id) => `
+        <div class="flex items-start gap-4 border-t border-white/10 py-4">
+          <span class="mt-1 shrink-0 ${tone}">${icon(ic, 'ico-md')}</span>
+          <div class="min-w-0"><p class="t-base font-semibold ${tone}">${head}</p>${text ? `<p class="mt-0.5 t-sm text-secondary"${id ? ` data-testid="${id}"` : ''}>${text}</p>` : ''}</div>
+        </div>`;
+  const get = (text) => `<li class="flex items-start gap-3"><span class="mt-1 shrink-0 text-okink">${icon('check', 'ico-md')}</span><span>${text}</span></li>`;
+  const samplePhoto = sample && sample.photo ? S.sizedUrl(sample.photo, 640) : '', sampleFull = sample && sample.photo ? S.photoUrl(sample.photo) : '';
+
+  return `
+  <article class="space-y-8">
+    <header class="hero place-hero paid-hero${photos.length ? ' ph' : ' no-photo'}" data-testid="place-hero">
+      ${photos.length ? `<img src="${esc(S.sizedUrl(photos[0], 1600))}" data-full="${esc(S.photoUrl(photos[0]))}" alt="${parts.alt(0)}" class="hero-img" fetchpriority="high">` : ''}
+      ${photos.length ? '' : `<canvas class="hero-flag" data-flag aria-hidden="true"></canvas>`}
+      <div class="hero-shade" aria-hidden="true"></div>
+      ${photos.length ? `<a href="${esc(S.photoUrl(photos[0]))}" target="_blank" rel="noopener" aria-label="Open photo 1 full size" class="hero-open"></a>` : ''}
+      <div class="hero-text mx-auto max-w-3xl px-5 pb-2">
+        <p class="t-sm font-semibold text-[#E9E3D4]">${esc(kind)}${near_town ? ` near ${esc(near_town)}` : ''}</p>
+        <h1 class="mt-1 font-display ${p.name.length > 16 ? 'text-[clamp(1.95rem,1.4rem+3vw,3.5rem)]' : 'text-[clamp(2.25rem,1.7rem+3vw,3.75rem)]'} font-bold leading-[1.02] tracking-[-0.03em] text-[#F7F2E7]">${esc(p.name)}</h1>
+        ${notes.top ? `<p class="mt-3 t-base text-[#E9E3D4]" data-testid="top-notes">${esc(notes.top)}</p>` : ''}
+        <ul class="mt-3 space-y-1.5 t-sm text-primary">
+          <li class="flex items-start gap-2.5"><span class="mt-1.5 shrink-0 text-okink">${icon('check', 'ico-sm')}</span><span>On public land</span></li>
+          <li class="flex items-start gap-2.5"><span class="mt-1.5 shrink-0 ${road.tone}">${icon(road.icon, 'ico-sm')}</span><span data-testid="top-road-line"><span class="font-semibold ${road.tone}">${into[0]}</span> ${into[1]}</span></li>
+        </ul>
+        <div class="mt-5" data-testid="top-unlock">
+          <button type="button" data-act="unlock" class="${btnPrimaryHero}">Unlock GPS for ${PRICE}</button>
+          <p class="mt-3 t-sm text-secondary">You get the GPS, a map pin and directions. One payment, no account.</p>
+        </div>
+      </div>
+    </header>
+    <nav class="t-sm text-secondary" aria-label="Breadcrumb">
+      <a href="${esc(S.catUrl(p.category))}" class="inline-flex min-h-11 items-center gap-2 hover:text-primary">${icon('back', 'ico-sm')} ${esc(label)}</a>
+    </nav>
+    ${parts.photoGrid}
+    ${parts.videoBox}
+
+    <section>
+      <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary">Getting there</h2>
+      <div class="mt-4 border-b border-white/10">
+        ${near_town ? row('pin', 'text-primary', `Near ${esc(near_town)}`, near && near.town === near_town ? `About ${near.miles} miles from town` : '') : ''}
+        ${row(road.icon, road.tone, roadHead, roadLine(p), 'road-line')}
+        ${cell ? row('signal', cell[1], cell[0], 'From the FCC coverage map. Plan for no signal, and get your directions before you leave town.') : ''}
+        ${sky ? row('moon', sky[1], `${sky[0]} at night`, '') : ''}
+      </div>
+    </section>
+    ${notes.rest ? `
+    <section>
+      <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary">Field notes</h2>
+      <p class="mt-4 whitespace-pre-line t-base leading-7 text-secondary">${esc(String(p.description).trim())}</p>
+    </section>` : ''}
+
+    <section class="rounded-card bg-gradient-to-b from-[#1B2D21] to-[#131D16] p-5 shadow-card ring-1 ring-inset ring-[#4ADE80]/20 sm:p-6" data-testid="unlock-box">
+      <h2 class="font-display text-[length:var(--fs-h2)] font-semibold leading-[1.2] tracking-[-0.015em] text-primary">What you get for ${PRICE}</h2>
+      <p class="mt-3 t-base text-secondary">The land is public. The ${PRICE} is for showing you where this spot is.</p>
+      <ul class="mt-4 space-y-3 t-base text-primary">
+        ${get('The GPS for this spot')}
+        ${get('A button that opens it on our trails map')}
+        ${get('Directions from where you are, on Missouri roads')}
+        ${get('One-time payment. No subscription, and it never expires.')}
+      </ul>
+      ${sample ? `
+      <a href="/places/${esc(sample.slug)}" class="press mt-6 block border-t border-white/10 pt-5" data-testid="free-example">
+        <p class="t-base font-semibold text-primary">See what an unlocked place looks like</p>
+        <div class="mt-3 flex items-center gap-4">
+          ${samplePhoto ? `<img loading="lazy" src="${esc(samplePhoto)}" data-full="${esc(sampleFull)}" alt="${esc(sample.name)} field photo" class="h-24 w-24 shrink-0 rounded-tile object-cover">` : ''}
+          <div class="min-w-0">
+            <p class="t-sm font-semibold text-primary">${esc(sample.name)} <span class="text-freeblue">Free</span></p>
+            <p data-clarity-mask="true" class="mt-0.5 font-mono t-xs text-secondary">${coordText(sample)}</p>
+            <p class="mt-1 inline-flex items-center gap-1.5 t-sm font-semibold text-freeblue">Try it out ${icon('arrow', 'ico-sm')}</p>
+          </div>
+        </div>
+      </a>` : ''}
+      
+      <div class="mt-6">
+        <button type="button" data-act="unlock" class="${btnPrimaryHero}">Unlock GPS for ${PRICE}</button>
+        <p class="mt-3 flex items-center gap-1.5 t-sm text-secondary" data-testid="secure-checkout">${icon('lock', 'ico-xs')}<span>Secure checkout by Stripe</span></p>
+        <div data-inapp-slot></div>
+      </div>
+      <p class="mt-4 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="/#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
+      <p class="mt-2 t-sm text-secondary">Your unlock is saved in the browser you pay in.</p>
+    </section>
+
+    <p class="t-base leading-7 text-secondary" data-testid="leave-no-trace"><span class="font-semibold text-primary">Leave No Trace.</span> Pack out everything you bring in, stay on existing roads and trails, and leave it the way you found it.</p>
+
+    ${exploreBox(explore)}
+    <a href="${esc(S.catUrl(p.category))}" class="${btnSecondary}">See all ${esc(label.toLowerCase())} ${icon('arrow', 'ico-sm')}</a>
+  </article>`;
+}
+
 function placeBody(p, photos, sample, near, explore, facts = null) {
   const road = roadInfo(p);
   const label = S.catLabel(p.category);
@@ -408,28 +534,13 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
 
   const notes = p.description.trim();
 
-  const unlockBox = gps ? `
+  if (!gps) return lockedPlace(p, photos, sample, near, explore, facts, { alt, photoGrid, videoBox });
+
+  const gpsBox = `
     <section data-clarity-mask="true" class="rounded-card bg-raised p-5 shadow-card sm:p-6">
       <p class="t-xs text-secondary">Coordinates</p>
       <p class="mt-2 font-mono t-sm text-primary select-text">${p.latitude}, ${p.longitude}</p>
       <button type="button" data-act="maps" class="mt-4 ${btnSecondary}">${icon('map', 'ico-sm')} Open in Maps</button>
-    </section>` : `
-    <section class="rounded-card bg-gradient-to-b from-[#1B2D21] to-[#131D16] p-5 shadow-card ring-1 ring-inset ring-[#4ADE80]/20 sm:p-6">
-      <div class="flex items-center gap-3">
-        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#4ADE80]/15 text-[#86E3A5]">${icon('lock', 'ico-md')}</span>
-        <h2 class="font-display text-xl font-semibold tracking-[-0.01em] text-primary">Unlock this location’s GPS</h2>
-      </div>
-      <p class="mt-2 t-sm text-secondary" data-testid="road-line">${roadLine(p)}</p>
-      <p class="mt-2 t-sm text-secondary">The photos and field notes above are free. For ${PRICE} you get this spot’s exact GPS coordinates and a button that opens it on our trails map, with directions from where you are.</p>
-      <p class="mt-2 t-sm text-secondary">One-time payment. No subscription, and it never expires.</p>
-      ${sample ? `<p class="mt-2 t-sm text-secondary">Here’s what you get: <a href="/places/${esc(sample.slug)}" class="font-medium text-primary underline underline-offset-2 hover:no-underline">${esc(sample.name)}</a> is a free place, and its coordinates are shown openly: <span class="font-mono text-primary">${coordText(sample)}</span></p>` : ''}
-      <p class="mt-2 t-sm text-secondary">All sales are final. No refunds once GPS is unlocked. See <a href="/#/safety" class="font-medium text-primary underline underline-offset-2 hover:no-underline">Safety &amp; Terms</a>.</p>
-      <div class="mt-5">
-        <button type="button" data-act="unlock" class="${btnPrimaryLg} w-full sm:w-auto">Unlock GPS for ${PRICE}</button>
-        <p class="mt-2 inline-flex items-center gap-1.5 t-sm text-secondary">${icon('lock', 'ico-xs')}<span>Secure checkout by Stripe</span></p>
-        <div data-inapp-slot></div>
-      </div>
-      <p class="mt-3 t-xs text-secondary">Your purchase is saved in the browser you pay in. If you opened this app from Facebook, open it in your regular browser first so your unlock is there next time. Payments are processed by Stripe.</p>
     </section>`;
 
   return `
@@ -442,12 +553,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
       <div class="hero-text mx-auto max-w-3xl space-y-3 px-5 pb-2">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">${access}${roadLabel}</div>
         <h1 class="font-display text-[clamp(2.4rem,1.8rem+3.2vw,4rem)] font-bold leading-[1] tracking-[-0.03em] text-[#F7F2E7]">${esc(p.name)}</h1>
-        ${gps ? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>` : `
-        <div class="space-y-3" data-testid="top-unlock">
-          <span class="flex items-center gap-2 t-base font-semibold text-primary">${icon('lock', 'ico-sm')}GPS is locked</span>
-          ${TOP_LINE[p.road] ? `<p class="t-sm text-secondary" data-testid="top-road-line">${TOP_LINE[p.road]}</p>` : ''}
-          <button type="button" data-act="unlock" class="${btnPrimaryHero}">Unlock for ${PRICE}</button>
-        </div>`}
+        <div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary"><span class="inline-flex items-center gap-2"><span class="text-primary">${icon('pin', 'ico-sm')}</span><span class="select-text">${coordText(p)}</span></span></div>
       </div>
     </header>
     <nav class="flex flex-wrap items-center gap-2 t-sm text-secondary" aria-label="Breadcrumb">
@@ -464,7 +570,7 @@ function placeBody(p, photos, sample, near, explore, facts = null) {
       <p class="mt-4 t-base leading-7 text-secondary" data-testid="leave-no-trace"><span class="font-semibold text-primary">Leave No Trace.</span> Pack out everything you bring in, stay on existing roads and trails, and leave it the way you found it.</p>
     </section>
     ${exploreBox(explore)}
-    ${unlockBox}
+    ${gpsBox}
     <a href="${esc(S.catUrl(p.category))}" class="${btnSecondary}">See all ${esc(label.toLowerCase())} ${icon('arrow', 'ico-sm')}</a>
   </article>`;
 }
@@ -532,7 +638,8 @@ module.exports = async (req, res) => {
   const description = shortText(p.description, 155) || S.CATEGORY_DESCRIPTIONS[p.category] || `${p.name} on Local America`;
   const canonical = `${S.SITE}/places/${p.slug}`;
   const image = photos.length ? S.photoUrl(photos[0]) : S.SITE + LOGO;
-  const sample = p.free ? null : places.find((x) => x.name === 'Popular Location #2' && hasGps(x));
+  const found = p.free ? null : places.find((x) => x.name === 'Popular Location #2' && hasGps(x));
+  const sample = found ? { ...found, photo: ((allPhotos || {})[found.id] || [])[0] || '' } : null;
   const catAbs = S.catUrl(p.category).startsWith('/#') ? S.SITE + '/' + S.catUrl(p.category).slice(1) : S.SITE + S.catUrl(p.category);
 
   // Lets Google show "Home › Campsites › Campsite #8" in search results. No coordinates in here.
@@ -561,7 +668,7 @@ module.exports = async (req, res) => {
     title, description, canonical, image, jsonLd,
     body: placeBody(p, photos, sample, near, explore, facts),
     signup: (facts && facts.near_town) || (near && near.town) || '',
-    placePage: true,
+    placePage: true, forSale: !hasGps(p),
     bodyAttrs: ` data-place-id="${Number(p.id)}"`
   });
   // After 5 minutes the next visitor still gets the saved copy at once while a fresh one is made (for up to an hour)

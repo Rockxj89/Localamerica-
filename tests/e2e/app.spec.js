@@ -92,6 +92,9 @@ const bodyText = (page) => page.evaluate(() => document.body.innerText);
 const token = (page) => page.evaluate(() => localStorage.getItem('la_access_token'));
 const gpsText = (p) => `${Number(p.latitude).toFixed(5)}, ${Number(p.longitude).toFixed(5)}`;
 
+// A locked paid place has two Unlock buttons with the same words: one on the first screen, one in the box that says what you get
+const boxUnlock = (page) => page.getByTestId('unlock-box').getByRole('button', { name: `Unlock GPS for ${S.PRICE}` });
+
 test('a free place shows its GPS', async ({ page, context, baseURL }) => {
   const state = await guard(context, baseURL);
   await page.goto(`/#/p/${free.id}`);
@@ -106,9 +109,8 @@ test('a paid place shows no GPS, only the $4.99 unlock', async ({ page, context,
   const state = await guard(context, baseURL);
   await page.goto(`/#/p/${paid.id}`);
   await expect(page.locator('h1', { hasText: paid.name })).toBeVisible();
-  await expect(page.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` })).toBeVisible();
+  await expect(boxUnlock(page)).toBeVisible();
   await expect(page.getByText('Secure checkout by Stripe')).toBeVisible();
-  await expect(page.getByTestId('place-hero').getByText(`GPS ${S.PRICE}`, { exact: true })).toBeVisible();
   expect(await strayCount(page), 'GPS-looking numbers that are not a free place').toBe(0);
   noErrors(state);
 });
@@ -116,7 +118,7 @@ test('a paid place shows no GPS, only the $4.99 unlock', async ({ page, context,
 test('the unlock button opens a Stripe checkout for that place, tied to this browser', async ({ page, context, baseURL }) => {
   const state = await guard(context, baseURL);
   await page.goto(`/#/p/${paid.id}`);
-  await page.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` }).click();
+  await boxUnlock(page).click();
   await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
   const start = state.calls.find((c) => c.action === 'start');
   expect(start, 'the app asked checkout to start').toBeTruthy();
@@ -154,7 +156,7 @@ test('after paying, the GPS shows, stays after a reload, and only in that browse
   otherState.unlocked = state.unlocked;
   const page2 = await other.newPage();
   await page2.goto(`/#/p/${paid.id}`);
-  await expect(page2.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` })).toBeVisible();
+  await expect(boxUnlock(page2)).toBeVisible();
   expect((await bodyText(page2)).includes(gpsText(FAKE_GPS)), 'the other browser shows the GPS').toBe(false);
   expect(await token(page2)).not.toBe(t);
   noErrors(state);
@@ -353,21 +355,18 @@ for (const mark of ['stock', 'easy', '']) {
     const label = mark === 'easy' ? 'Easy access' : 'Rough roads likely';
     const line = { stock: S.STOCK_LINE, easy: S.EASY_LINE, '': 'Road not verified.' }[mark];
 
-    await page.goto(`/#/p/${p.id}`);
-    const top = page.getByTestId('place-hero');
-    await expect(top.locator('h1', { hasText: p.name })).toBeVisible();
-    await expect(top.getByText(label)).toBeVisible();
-    await expect(page.getByText(mark === 'easy' ? 'Any vehicle' : 'High clearance or 4WD', { exact: true })).toBeVisible();
-    await expect(page.getByText(S.STOCK_LINE)).toHaveCount(mark === 'stock' ? 1 : 0);
-    await expect(page.getByText(S.EASY_LINE)).toHaveCount(mark === 'easy' ? 1 : 0);
-    if (mark) await expect(page.getByText(line)).toBeVisible();
-    await expect(page.getByTestId('top-road-line')).toHaveText(mark ? [S.TOP_LINE[mark]] : []);
-    await expect(page.getByText('Road not verified.')).toHaveCount(mark === '' ? 1 : 0);
-
-    await page.goto(`/places/${S.toSlug(p.name)}`);
-    await expect(page.getByTestId('place-hero').getByText(label)).toBeVisible();
-    await expect(page.getByTestId('road-line')).toContainText(line);
-    await expect(page.getByTestId('top-road-line')).toHaveText(mark ? [S.TOP_LINE[mark]] : []);
+    for (const at of [`/#/p/${p.id}`, `/places/${S.toSlug(p.name)}`]) {
+      await page.goto(at);
+      const top = page.getByTestId('place-hero');
+      await expect(top.locator('h1', { hasText: p.name })).toBeVisible();
+      await expect(top.getByText('On public land')).toBeVisible();
+      await expect(page.getByTestId('top-road-line')).toHaveText(S.TOP_LINE[mark]);
+      await expect(page.getByText(label, { exact: true })).toBeVisible(); // under "Getting there"
+      await expect(page.getByTestId('road-line')).toContainText(line);
+      await expect(page.getByText(S.STOCK_LINE)).toHaveCount(mark === 'stock' ? 1 : 0);
+      await expect(page.getByText(S.EASY_LINE)).toHaveCount(mark === 'easy' ? 1 : 0);
+      await expect(page.getByText('Road not verified.')).toHaveCount(mark === '' ? 1 : 0);
+    }
     noErrors(state);
   });
 }
@@ -410,7 +409,7 @@ test('a paid place page for Google shows no GPS, and its unlock opens checkout f
   await page.goto(`/places/${S.toSlug(paid.name)}`);
   await expect(page.locator('h1', { hasText: paid.name })).toBeVisible();
   expect(await strayCount(page), 'GPS-looking numbers that are not a free place').toBe(0);
-  await page.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` }).click();
+  await boxUnlock(page).click();
   await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
   const start = state.calls.find((c) => c.action === 'start');
   expect(Number(start.locationId)).toBe(Number(paid.id));
@@ -460,7 +459,7 @@ for (const where of ['app', 'place page']) {
     const tries = await intentTries(page);
     await page.goto(where === 'app' ? `/?from=ad-test#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}?from=ad-test`);
     await expect(page.getByTestId('inapp-unlock-tip').first()).toBeVisible();
-    await page.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` }).click();
+    await boxUnlock(page).click();
     // The browser didn't open (no Android here), so the help shows and no checkout was started
     await expect(page.getByTestId('inapp-handoff-help')).toBeVisible({ timeout: 8000 });
     expect(state.calls.some((c) => c.action === 'start'), 'checkout started inside Facebook').toBe(false);
@@ -511,11 +510,29 @@ for (const where of ['app', 'place page']) {
     const state = await guard(context, baseURL);
     await page.goto(where === 'app' ? `/#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}`);
     const top = page.getByTestId('top-unlock');
-    await expect(top).toContainText('GPS is locked');
-    await top.getByRole('button', { name: `Unlock for ${S.PRICE}` }).click();
+    await expect(top).toContainText('You get the GPS, a map pin and directions.');
+    await top.getByRole('button', { name: `Unlock GPS for ${S.PRICE}` }).click();
     await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
     expect(Number(state.calls.find((c) => c.action === 'start').locationId)).toBe(Number(paid.id));
     noErrors(state);
+  });
+}
+
+// Jan 2027: someone who just tapped an ad sees what the place is, that it's public land and what $4.99 buys, without scrolling
+for (const where of ['app', 'place page']) {
+  test(`a stranger's first screen on a paid place says what it is and what $4.99 buys (${where})`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ viewport: { width: 412, height: 732 }, isMobile: true, hasTouch: true });
+    const state = await guard(context, baseURL);
+    const page = await context.newPage();
+    await page.goto(where === 'app' ? `/#/p/${paid.id}` : `/places/${S.toSlug(paid.name)}`);
+    await expect(page.getByTestId('top-notes')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('place-hero').getByText('On public land')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('top-unlock').getByRole('button')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('unlock-box')).toContainText(`What you get for ${S.PRICE}`);
+    await expect(page.getByTestId('free-example')).toContainText('Popular Location #2');
+    expect(await page.locator('#view').innerText()).not.toMatch(/exact GPS/i);
+    noErrors(state);
+    await context.close();
   });
 }
 
@@ -545,7 +562,7 @@ for (const where of ['app', 'place page']) {
     await expect(page.getByTestId('place-hero').locator('h1', { hasText: paid.name })).toBeVisible();
     const nav = page.locator('.bottom-nav');
     await expect(nav.getByRole('link', { name: 'Home' })).toHaveCount(1);
-    await expect(page.getByText('Rough roads likely')).toHaveCount(S.isRoughType(paid) && roads[paid.id] !== 'easy' ? 1 : 0);
+    await expect(page.getByText('Rough roads likely', { exact: true })).toHaveCount(S.isRoughType(paid) && roads[paid.id] !== 'easy' ? 1 : 0);
     // Put each Unlock button right where the menu sits: the menu has to get out of the way
     for (const b of await page.locator('[data-act="unlock"]').all()) {
       await b.evaluate((el) => { document.body.style.paddingTop = '100vh'; document.body.style.paddingBottom = '100vh'; window.scrollTo(0, window.scrollY + el.getBoundingClientRect().bottom - window.innerHeight + 20); });
