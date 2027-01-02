@@ -58,6 +58,15 @@ test('a paid place page shows no GPS, even if the database sent it', async () =>
   assert.ok(r.body.includes('Secure checkout by Stripe'), 'the secure checkout line is missing');
 });
 
+test('a paid place page says what you get, and never says "exact GPS"', async () => {
+  const r = (await call('place', { s: 'campsite-8' })).body;
+  assert.ok(r.includes(`What you get for ${S.PRICE}`) && r.includes('On public land'), 'the page does not say what you get');
+  assert.ok(!/exact GPS/i.test(r), 'the page says "exact GPS"');
+  assert.ok(r.indexOf('data-testid="top-notes"') < r.indexOf('data-act="unlock"'), 'the button comes before what the place is like');
+  const app = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!/exact GPS coordinates/i.test(app), 'the app\'s place page says "exact GPS"');
+});
+
 test('the road line: the owner\'s words on paid places a stock 4WD can make, the old line on the rest', async () => {
   const OLD = 'Road not verified.';
   const stock = (await call('place', { s: 'campsite-8' })).body;
@@ -274,7 +283,7 @@ test('Clarity: loaded on public pages only, with every GPS spot masked', () => {
   assert.ok(/data-clarity-mask="true" class="[^"]*"\>\$\{icon\('pin', 'ico-xs'\)\}<span>GPS:/.test(html), 'list card GPS is masked');
   assert.equal((html.match(/<section data-clarity-mask="true"[^>]*>\s*<p class="t-xs text-secondary">Coordinates<\/p>/g) || []).length, 1, 'app coordinates box is masked');
   assert.equal((place.match(/<section data-clarity-mask="true"[^>]*>\s*<p class="t-xs text-secondary">Coordinates<\/p>/g) || []).length, 1, 'place page coordinates box is masked');
-  const header = /\$\{gps \? `<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary">/;
+  const header = /<div data-clarity-mask="true" class="flex flex-wrap items-center gap-x-5 gap-y-2 t-sm text-secondary">/;
   assert.ok(header.test(html), 'app place header GPS is masked');
   assert.ok(header.test(place), 'place page header GPS is masked');
   // Clarity sends the address of any tapped link even when masked, so the app's Maps button has no address in the page
